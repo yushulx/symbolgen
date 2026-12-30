@@ -1185,16 +1185,32 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
     let tax_rate = num_or(fields, "taxRate", 0.08);
     let payment = num_or(fields, "payment", 20.0);
     let barcode_text = str_or(fields, "barcodeText", "RECEIPT-0001");
+    let code = encode_with_options(
+        SymbologyId::Code128,
+        &barcode_text,
+        &EncodeOptions::default(),
+    )
+    .map_err(|e| e.to_string())?;
+    let (code_cols, _, _) = code.core_matrix();
+    let quiet_modules = code.meta.quiet_zone as f64;
+    let module_mm = (width_mm - 2.0 * margin) / (code_cols as f64 + 2.0 * quiet_modules);
+    let quiet_mm = quiet_modules * module_mm;
     let line_h = size_mm * 1.7;
     let header_lines = 5usize;
     let item_lines = items.len();
-    let total_lines = 5usize;
-    let barcode_h = 18.0;
+    let total_lines = 6usize;
+    let barcode_h = 18.0 * 0.55;
     let footer_lines = 2usize;
+    let gap_before_barcode = 1.5;
+    // Text is drawn from its baseline, so leave room for the glyph height.
+    let gap_after_barcode = size_mm + 0.8;
+    // linear_symbol leaves a quiet-zone band above and below the bars; the
+    // receipt layout cancels the top band so the bars start right below the
+    // totals block and budgets the bottom band into the height.
+    let barcode_block_h = gap_before_barcode + quiet_mm + barcode_h + quiet_mm + gap_after_barcode;
     let height_mm = margin * 2.0
         + (header_lines + item_lines + total_lines + footer_lines) as f64 * line_h
-        + barcode_h
-        + 4.0;
+        + barcode_block_h;
     let mut doc = Doc::new(width_mm, height_mm, dpi, [255, 255, 255, 255]);
     let mut lines_meta: Vec<String> = Vec::new();
     let y_cell = std::cell::Cell::new(margin);
@@ -1220,13 +1236,19 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
     push_line(&mut doc, &mut lines_meta, &store, true, true);
     push_line(&mut doc, &mut lines_meta, &address, true, false);
     push_line(&mut doc, &mut lines_meta, "TEL: +1 555 0100", true, false);
-    let sep =
-        "-".repeat((((width_mm - 2.0 * margin) / (size_mm * 6.0 / 7.0)).floor() as usize).max(10));
+    let max_chars = (((width_mm - 2.0 * margin) / (size_mm * 6.0 / 7.0)).floor() as usize).max(16);
+    let sep = "-".repeat(max_chars.max(10));
+    let qty_w = 4usize;
+    let amount_w = 7usize;
+    let name_w = max_chars.saturating_sub(qty_w + amount_w).max(8);
     push_line(&mut doc, &mut lines_meta, &sep, false, false);
     push_line(
         &mut doc,
         &mut lines_meta,
-        &format!("{:<20}{:>6}{:>8}", "ITEM", "QTY", "AMOUNT"),
+        &format!(
+            "{:<name_w$}{:>qty_w$}{:>amount_w$}",
+            "ITEM", "QTY", "AMOUNT"
+        ),
         false,
         true,
     );
@@ -1234,11 +1256,11 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
     for (name, qty, price) in &items {
         let total = *qty as f64 * *price;
         subtotal += total;
-        let label: String = name.chars().take(20).collect();
+        let label: String = name.chars().take(name_w).collect();
         push_line(
             &mut doc,
             &mut lines_meta,
-            &format!("{:<20}{:>6}{:>8.2}", label, qty, total),
+            &format!("{:<name_w$}{:>qty_w$}{:>amount_w$.2}", label, qty, total),
             false,
             false,
         );
@@ -1247,7 +1269,9 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
     let tax = (subtotal * tax_rate * 100.0).round() / 100.0;
     let total = subtotal + tax;
     let change = payment - total;
-    let row = |label: &str, value: f64| format!("{:<22}{:>12.2}", label, value);
+    let value_w = 9usize;
+    let label_w = max_chars.saturating_sub(value_w).max(8);
+    let row = |label: &str, value: f64| format!("{:<label_w$}{:>value_w$.2}", label, value);
     push_line(
         &mut doc,
         &mut lines_meta,
@@ -1277,21 +1301,16 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
         false,
         false,
     );
-    let y = y_cell.get() + 2.0;
-    let code = encode_with_options(
-        SymbologyId::Code128,
-        &barcode_text,
-        &EncodeOptions::default(),
-    )
-    .map_err(|e| e.to_string())?;
+    let bar_top = y_cell.get() + gap_before_barcode;
     doc.linear_symbol(
         &code,
         margin,
-        y,
+        bar_top - quiet_mm,
         width_mm - 2.0 * margin,
-        barcode_h * 0.55,
+        barcode_h,
         INK,
     );
+    y_cell.set(bar_top + barcode_h + quiet_mm + gap_after_barcode);
     push_line(&mut doc, &mut lines_meta, &barcode_text, true, false);
     push_line(
         &mut doc,
@@ -1343,9 +1362,17 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
     let r = width_mm.min(height_mm) / 2.0 - 1.5;
     doc.stroke_circle(cx, cy, r, 0.8, color);
     doc.stroke_circle(cx, cy, r - 1.8, 0.3, color);
-    let glyph = 2.3;
+    let base_glyph = 2.3f64;
+    // Keep each arc within ~150 degrees so long legends shrink to fit instead
+    // of wrapping into the stars and the centre word.
+    let max_arc = 150.0f64.to_radians();
+    let fit_glyph = |text: &str, radius: f64| -> f64 {
+        let chars = text.chars().count().max(1) as f64;
+        base_glyph.min(max_arc * radius / (chars * 6.0 / 7.0))
+    };
     let top_radius = r - 5.2;
-    let step = (glyph * 6.0 / 7.0) / top_radius;
+    let top_glyph = fit_glyph(&top_text, top_radius);
+    let step = (top_glyph * 6.0 / 7.0) / top_radius;
     doc.canvas.draw_text_arc(
         cx * doc.ppm,
         cy * doc.ppm,
@@ -1353,7 +1380,7 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         -std::f64::consts::FRAC_PI_2,
         step,
         &top_text,
-        glyph * doc.ppm / 7.0,
+        top_glyph * doc.ppm / 7.0,
         [color[0], color[1], color[2], 255],
         true,
     );
@@ -1371,45 +1398,46 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
             cy + top_radius * angle.sin(),
             &ch.to_string(),
             crate::pdf::PdfFont::HelveticaBold,
-            glyph * 72.0 / 25.4,
+            top_glyph * 72.0 / 25.4,
             color,
             angle + std::f64::consts::FRAC_PI_2,
         );
     }
     let bottom_radius = r - 5.4;
-    let step_b = (glyph * 6.0 / 7.0) / bottom_radius;
+    let bottom_glyph = fit_glyph(&bottom_text, bottom_radius);
+    let step_b = (bottom_glyph * 6.0 / 7.0) / bottom_radius;
     doc.canvas.draw_text_arc(
         cx * doc.ppm,
         cy * doc.ppm,
         bottom_radius * doc.ppm,
         std::f64::consts::FRAC_PI_2,
-        step_b,
+        -step_b,
         &bottom_text,
-        glyph * doc.ppm / 7.0,
+        bottom_glyph * doc.ppm / 7.0,
         [color[0], color[1], color[2], 255],
         false,
     );
     let count_b = bottom_text.chars().count() as f64;
-    let start_b = std::f64::consts::FRAC_PI_2 - step_b * (count_b - 1.0) / 2.0;
+    let start_b = std::f64::consts::FRAC_PI_2 + step_b * (count_b - 1.0) / 2.0;
     for (i, ch) in bottom_text.chars().enumerate() {
         if ch == ' ' {
             continue;
         }
-        let angle = start_b + step_b * i as f64;
+        let angle = start_b - step_b * i as f64;
         doc.pdf.text_rotated(
             doc.page,
             cx + bottom_radius * angle.cos(),
             cy + bottom_radius * angle.sin(),
             &ch.to_string(),
             crate::pdf::PdfFont::Helvetica,
-            glyph * 72.0 / 25.4,
+            bottom_glyph * 72.0 / 25.4,
             color,
             angle - std::f64::consts::FRAC_PI_2,
         );
     }
     // Decorative stars on the left and right.
     for side in [-1.0f64, 1.0] {
-        let sx = cx + side * (r - 6.8);
+        let sx = cx + side * (r - 4.9);
         let pts = star_points(sx, cy, 2.6, 1.1, 5);
         doc.canvas.fill_polygon(
             &pts.iter()
@@ -1419,11 +1447,14 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         );
         doc.pdf.fill_polygon(doc.page, &pts, color);
     }
+    let center_avail = 2.0 * (r - 8.6);
+    let center_count = center_text.chars().count().max(1) as f64;
+    let center_glyph = (center_avail / (center_count * 6.0 / 7.0)).min(4.2);
     doc.text(
         cx,
         cy - 3.6,
         &center_text,
-        4.2,
+        center_glyph,
         color,
         PdfAlign::Center,
         true,
@@ -1437,7 +1468,15 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         PdfAlign::Center,
         true,
     );
-    doc.line(cx - 8.0, cy + 1.4, cx + 8.0, cy + 1.4, 0.3, color);
+    let underline = (center_count * center_glyph * 6.0 / 7.0 * 0.3).clamp(4.0, 8.5);
+    doc.line(
+        cx - underline,
+        cy + 1.3,
+        cx + underline,
+        cy + 1.3,
+        0.3,
+        color,
+    );
     Ok(from_doc(
         "stamp",
         doc,

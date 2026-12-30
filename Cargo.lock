@@ -994,7 +994,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "symbolgen"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1007,7 +1007,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-cli"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "clap",
  "serde",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-ffi"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64",
  "cbindgen",
@@ -1039,7 +1039,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-payload"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64",
  "getrandom",
@@ -1050,7 +1050,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-render"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "png",
  "serde",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-synth"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "image-webp",
  "png",
@@ -1075,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-synth-wasm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1085,7 +1085,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-wasm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "js-sys",
  "serde",

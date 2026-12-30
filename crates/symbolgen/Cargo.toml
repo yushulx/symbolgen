@@ -13,10 +13,10 @@ default = []
 synth = ["dep:symbolgen-synth"]
 
 [dependencies]
-symbolgen-core = { path = "../symbolgen-core", version = "0.2.1" }
-symbolgen-render = { path = "../symbolgen-render", version = "0.2.1" }
-symbolgen-payload = { path = "../symbolgen-payload", version = "0.2.1" }
-symbolgen-synth = { path = "../symbolgen-synth", optional = true, version = "0.2.1" }
+symbolgen-core = { path = "../symbolgen-core", version = "0.2.2" }
+symbolgen-render = { path = "../symbolgen-render", version = "0.2.2" }
+symbolgen-payload = { path = "../symbolgen-payload", version = "0.2.2" }
+symbolgen-synth = { path = "../symbolgen-synth", optional = true, version = "0.2.2" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

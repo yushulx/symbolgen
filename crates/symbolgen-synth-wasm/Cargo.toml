@@ -13,7 +13,7 @@ name = "symbolgen_synth_wasm"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-symbolgen-synth = { path = "../symbolgen-synth", version = "0.2.1" }
+symbolgen-synth = { path = "../symbolgen-synth", version = "0.2.2" }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

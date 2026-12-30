@@ -64,7 +64,7 @@ Invoke-WebRequest -Uri https://github.com/yushulx/symbolgen/releases/latest/down
 Expand-Archive .\symbolgen-windows-x64.zip -DestinationPath symbolgen
 ```
 
-Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.2.1`).
+Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.2.2`).
 Archives are written with fixed timestamps so identical inputs produce identical files and stable
 checksums.
 

@@ -51,7 +51,7 @@ await wb(wasmBytes);
 
 const version = wb.synth_version();
 assert(/^\d+\.\d+\.\d+/.test(version), `unexpected version ${version}`);
-assert(version === '0.2.1', `expected version 0.2.1, got ${version}`);
+assert(version === '0.2.2', `expected version 0.2.2, got ${version}`);
 
 const backgroundNames = JSON.parse(wb.barcode_background_names_json());
 assert(Array.isArray(backgroundNames) && backgroundNames.length === 36, 'expected 36 background names');

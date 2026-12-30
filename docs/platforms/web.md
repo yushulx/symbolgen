@@ -149,10 +149,10 @@ const svg = render_svg(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scal
 
 For pages without a module loader, `symbolgen-global.js` exposes a synchronous global `SymbolGen`
 object. It loads `symbolgen_glue.js` and `symbolgen_bg.wasm` synchronously from the same directory
-as the script; query string parameters such as `?v=0.2.1` are forwarded to both requests.
+as the script; query string parameters such as `?v=0.2.2` are forwarded to both requests.
 
 ```html
-<script src="./vendor/symbolgen/symbolgen-global.js?v=0.2.1"></script>
+<script src="./vendor/symbolgen/symbolgen-global.js?v=0.2.2"></script>
 <script>
   SymbolGen.toCanvas('barcode', {
     symbology: 'gs1-128',
@@ -193,7 +193,7 @@ See the [C ABI reference](../api/c-abi.md#request-json) for the full option list
 - **MIME type**: serve `.wasm` as `application/wasm`. IIS, nginx, Apache, GitHub Pages and most
   static hosts already do. If the file is returned as `text/plain` or HTML, wasm compilation fails;
   check the Network panel for `symbolgen_bg.wasm`.
-- **Caching**: use a version query (`symbolgen-global.js?v=0.2.1`, `symbolgen.mjs?v=0.2.1`) or
+- **Caching**: use a version query (`symbolgen-global.js?v=0.2.2`, `symbolgen.mjs?v=0.2.2`) or
   immutable hashed filenames and update it when you replace the files. The ESM wrapper can pass
   `wasmUrl` with your own version.
 - **No COOP/COEP or threads**: the binary is single-threaded. Multi-threaded batch work is done
