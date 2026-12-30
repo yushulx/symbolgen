@@ -853,7 +853,7 @@ fn upce_to_upca_digits(upce8: &str) -> String {
     let mut out = String::new();
     out.push(c[0]);
     match d[5] {
-        '0' | '1' | '2' => {
+        '0'..='2' => {
             out.push(d[0]);
             out.push(d[1]);
             out.push(d[5]);
@@ -1135,7 +1135,7 @@ pub fn encode_codabar(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> 
     if s.is_empty() {
         return Err(EncodeError::EmptyInput);
     }
-    let valid_start = |c: char| matches!(c, 'A' | 'B' | 'C' | 'D');
+    let valid_start = |c: char| matches!(c, 'A'..='D');
     let valid_body = |c: char| "0123456789-$:/.+".contains(c);
     if !valid_start(s.chars().next().unwrap())
         || !valid_start(s.chars().last().unwrap())
