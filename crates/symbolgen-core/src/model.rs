@@ -156,7 +156,101 @@ pub enum SymbologyId {
     /// TWAIN / Kodak PATCH code document separator (Patch 1, 2, 3, 4, 6 or T).
     #[serde(rename = "patch")]
     Patch,
+    /// Rectangular Micro QR Code (ISO/IEC 23941:2022).
+    #[serde(rename = "rmqr")]
+    Rmqr,
+    /// Han Xin Code (GB/T 21049 / ISO/IEC 20830).
+    #[serde(rename = "hanxin")]
+    HanXin,
+    /// Grid Matrix (GB/T 27766).
+    #[serde(rename = "gridmatrix")]
+    GridMatrix,
+    /// Royal Mail Mailmark 2D (CMDM, Data Matrix based).
+    #[serde(rename = "mailmark")]
+    Mailmark,
+    /// Japan Post 4-state customer barcode (Kasutama).
+    #[serde(rename = "japanpost")]
+    JapanPost,
+    /// USPS Facing Identification Mark (FIM A-E).
+    #[serde(rename = "fim")]
+    Fim,
+    /// Telepen (full ASCII or compressed numeric mode).
+    #[serde(rename = "telepen")]
+    Telepen,
+    /// Pharmacode Two-Track.
+    #[serde(rename = "pharmacode2")]
+    PharmacodeTwoTrack,
+    /// EAN-2 supplemental add-on.
+    #[serde(rename = "ean2")]
+    Ean2,
+    /// EAN-5 supplemental add-on.
+    #[serde(rename = "ean5")]
+    Ean5,
 }
+
+/// Canonical names of every supported symbology (matches [`SymbologyId::name`]).
+pub const SYMBOLOGY_NAMES: [&str; 60] = [
+    "qrcode",
+    "gs1qrcode",
+    "gs1dlqrcode",
+    "microqrcode",
+    "datamatrix",
+    "gs1datamatrix",
+    "gs1dldatamatrix",
+    "datamatrixrectangular",
+    "pdf417",
+    "micropdf417",
+    "azteccode",
+    "maxicode",
+    "dotcode",
+    "gs1dotcode",
+    "ean13",
+    "ean8",
+    "upca",
+    "upce",
+    "code128",
+    "code128a",
+    "code128b",
+    "code128c",
+    "gs1-128",
+    "gs1-128composite",
+    "gs1composite",
+    "code39",
+    "code93",
+    "rationalizedCodabar",
+    "interleaved2of5",
+    "itf14",
+    "msi",
+    "pharmacode",
+    "databaromni",
+    "databartruncated",
+    "databarstacked",
+    "databarstackedomni",
+    "databarlimited",
+    "databarexpanded",
+    "databarexpandedstacked",
+    "royalmail",
+    "code11",
+    "industrial2of5",
+    "matrix2of5",
+    "code32",
+    "postnet",
+    "planet",
+    "onecode",
+    "kix",
+    "auspost",
+    "patch",
+    "rmqr",
+    "hanxin",
+    "gridmatrix",
+    "mailmark",
+    "japanpost",
+    "fim",
+    "telepen",
+    "pharmacode2",
+    "ean2",
+    "ean5",
+];
 
 impl SymbologyId {
     /// Resolves a symbology name (case-insensitive, tolerant of `_`, `-` and spaces).
@@ -214,6 +308,16 @@ impl SymbologyId {
             "gs1-128composite" | "gs1128composite" => Self::Gs1_128Composite,
             "gs1composite" | "gs1-composite" => Self::Gs1Composite,
             "patch" | "patchcode" => Self::Patch,
+            "rmqr" | "rectangularmicroqrcode" | "rectangularmicroqr" => Self::Rmqr,
+            "hanxin" | "hanxincode" => Self::HanXin,
+            "gridmatrix" | "gridmtx" | "gm" => Self::GridMatrix,
+            "mailmark" | "royalmailmailmark" => Self::Mailmark,
+            "japanpost" | "japanpostal" | "japanpost4state" | "kasutama" => Self::JapanPost,
+            "fim" => Self::Fim,
+            "telepen" => Self::Telepen,
+            "pharmacode2" | "pharmacodetwotrack" => Self::PharmacodeTwoTrack,
+            "ean2" | "eansupplement2" => Self::Ean2,
+            "ean5" | "eansupplement5" => Self::Ean5,
             _ => return None,
         })
     }
@@ -271,6 +375,16 @@ impl SymbologyId {
             Self::Gs1_128Composite => "gs1-128composite",
             Self::Gs1Composite => "gs1composite",
             Self::Patch => "patch",
+            Self::Rmqr => "rmqr",
+            Self::HanXin => "hanxin",
+            Self::GridMatrix => "gridmatrix",
+            Self::Mailmark => "mailmark",
+            Self::JapanPost => "japanpost",
+            Self::Fim => "fim",
+            Self::Telepen => "telepen",
+            Self::PharmacodeTwoTrack => "pharmacode2",
+            Self::Ean2 => "ean2",
+            Self::Ean5 => "ean5",
         }
     }
 
@@ -309,6 +423,11 @@ impl SymbologyId {
                 | Self::Kix
                 | Self::AusPost
                 | Self::Patch
+                | Self::JapanPost
+                | Self::Fim
+                | Self::Telepen
+                | Self::Ean2
+                | Self::Ean5
         )
     }
 
@@ -372,6 +491,15 @@ impl SymbologyId {
             Self::Gs1_128Composite => "]C1",
             Self::Gs1Composite => "]C1",
             Self::Patch => "",
+            Self::Rmqr => "]Q1",
+            Self::HanXin => "]X0",
+            Self::GridMatrix => "]X0",
+            Self::Mailmark => "]d1",
+            Self::JapanPost => "]X0",
+            Self::Fim => "]X0",
+            Self::Telepen => "]B0",
+            Self::PharmacodeTwoTrack => "]p0",
+            Self::Ean2 | Self::Ean5 => "]E0",
         }
     }
 
@@ -392,6 +520,11 @@ impl SymbologyId {
             Self::Ean8 | Self::UpcE => 7,
             Self::DataBarOmni | Self::DataBarTruncated | Self::DataBarLimited => 10,
             Self::Patch => 20,
+            Self::Rmqr => 2,
+            Self::HanXin => 4,
+            Self::GridMatrix => 2,
+            Self::Mailmark => 4,
+            Self::Ean2 | Self::Ean5 => 7,
             _ => 10,
         }
     }
@@ -740,8 +873,45 @@ pub struct EncodeOptions {
     pub cc_columns: Option<i32>,
     /// Linear bar height in millimetres for linear and composite symbols.
     pub height: Option<f64>,
+    /// EAN/UPC 2- or 5-digit supplemental add-on digits appended to the main symbol.
+    pub addon: Option<String>,
+    /// PDF417 Compact/Truncated: omit the right row-indicator column and shorten the stop pattern.
+    pub truncated: Option<bool>,
+    /// Macro PDF417 segment index (0-based).
+    pub macro_segment_index: Option<u32>,
+    /// Macro PDF417 file ID (1-8 digits, e.g. `"12345"` or `"00001"`).
+    pub macro_file_id: Option<String>,
+    /// Macro PDF417: marks this symbol as the last segment (emits the EOB control block).
+    pub macro_last: Option<bool>,
+    /// Macro PDF417 total number of segments (optional header field, 1-99999).
+    pub macro_segment_count: Option<u32>,
+    /// QR Structured Append header (symbol index, total symbols, parity byte).
+    pub structured_append: Option<StructuredAppend>,
     /// MaxiCode / Aztec extended numeric parameters via a free-form JSON object.
     pub extra: Option<serde_json::Map<String, serde_json::Value>>,
+}
+
+/// QR Structured Append descriptor (ISO/IEC 18004 §8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StructuredAppend {
+    /// Zero-based position of this symbol in the sequence (0..total-1).
+    pub index: u8,
+    /// Total number of symbols in the sequence (2..16).
+    pub total: u8,
+    /// XOR parity byte computed over all message bytes of the sequence.
+    pub parity: u8,
+}
+
+/// Computes the QR Structured Append XOR parity byte over the supplied segments.
+pub fn structured_append_parity(parts: &[&str]) -> u8 {
+    let mut parity = 0u8;
+    for part in parts {
+        for b in part.as_bytes() {
+            parity ^= *b;
+        }
+    }
+    parity
 }
 
 impl EncodeOptions {
@@ -770,6 +940,25 @@ impl EncodeOptions {
             Some(EcLevelInput::Number(n)) => *n,
             Some(EcLevelInput::Letter(s)) => s.trim().parse::<u8>().unwrap_or(default),
             None => default,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn symbology_names_round_trip() {
+        assert_eq!(SYMBOLOGY_NAMES.len(), 60);
+        for name in SYMBOLOGY_NAMES {
+            let id = SymbologyId::from_name(name)
+                .unwrap_or_else(|| panic!("{name} does not resolve to a symbology"));
+            assert!(
+                id.name().eq_ignore_ascii_case(name),
+                "{name} does not match canonical name {}",
+                id.name()
+            );
         }
     }
 }

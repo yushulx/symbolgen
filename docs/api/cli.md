@@ -17,8 +17,13 @@ Commands:
   encode       Encode a symbol and render it
   payload      Validate, build or parse structured payloads
   dataset      Generate reproducible synthetic datasets (benchmark schemas and ZIP archives)
+  template     Render a document template (label, card, boarding pass, MRZ page, ...)
+  mark         Render a non-barcode mark (MICR, OMR, calibration chart, receipt, stamp, ...)
+  art-qr       Render a stylised art QR code with a scannability report
   symbologies  List supported symbology names
   profiles     List supported structured payload profiles
+  templates    List document template ids and descriptions
+  marks        List non-barcode mark kinds and descriptions
   help         Print this message or the help of the given subcommand(s)
 
 Options:
@@ -197,9 +202,65 @@ symbolgen payload fix -f '{"vin":"1HGCM82643A004352"}' -x '{"action":"setVin","v
 }
 ```
 
+## `symbolgen template`
+
+Renders one of the built-in document/label templates to PNG, vector PDF or metadata JSON:
+
+```bash
+symbolgen template <TEMPLATE> [--request <JSON|@file|-|stdin>] [--format png|pdf|json] [--output <FILE>]
+```
+
+```bash
+symbolgen template gs1_shipping_label \
+  --request '{"fields":{"sscc":"109506000000000017"}}' -f pdf -o label.pdf
+symbolgen template bare_symbol \
+  --request '{"fields":{"symbology":"qrcode","text":"HELLO","moduleMm":0.8}}' -f png -o qr.png
+symbolgen template mrz_passport_page --request @record.json -f json
+```
+
+`--request` takes inline JSON, `@file.json` to read a file, or `-`/omitted to read stdin. Binary
+formats (`png`, `pdf`) require `--output`. `--format json` prints `{ template, width, height,
+widthMm, heightMm, dpi, meta }`. Template ids and request fields are listed in
+[templates.md](templates.md).
+
+## `symbolgen mark`
+
+Renders one of the 14 non-barcode marks (MICR, OMR, calibration charts, quality card, receipt,
+text block, stamp, signature, microtext):
+
+```bash
+symbolgen mark micr --request '{"fields":{"routing":"021000021","account":"1234567890"}}' -f png -o check.png
+symbolgen mark omr --request '{"fields":{"questions":20,"options":4,"seed":"exam-1"}}' -f pdf -o sheet.pdf
+symbolgen mark quality_card --request @card.json -f json
+```
+
+Same request/format/`--output` rules as `template`. Mark kinds and fields are listed in
+[marks.md](marks.md).
+
+## `symbolgen art-qr`
+
+Renders a stylised art QR code with shape/gradient/colour options and returns its scannability
+report:
+
+```bash
+symbolgen art-qr --request '{"text":"https://example.com","shape":"rounded","gradient":"linear","fgColor":"#123456"}' -f png -o art.png
+symbolgen art-qr --request '{"text":"https://example.com","logoSizePercent":20}' -f json
+```
+
+`--format png` or `--format json` (geometry + `report` with `scannable`, `ok`, `warnings`,
+`contrastRatio`, `logo` budget verdicts); `pdf` is not supported for art QR.
+
+## `symbolgen templates`
+
+Prints the document template catalog (`id` and `description`) as pretty-printed JSON.
+
+## `symbolgen marks`
+
+Prints the non-barcode mark catalog (`id` and `description`) as pretty-printed JSON.
+
 ## `symbolgen symbologies`
 
-Prints the 50 supported symbology names, one per line:
+Prints the 60 supported symbology names, one per line:
 
 ```text
 qrcode
@@ -208,6 +269,16 @@ gs1dlqrcode
 ...
 auspost
 patch
+rmqr
+hanxin
+gridmatrix
+mailmark
+japanpost
+fim
+telepen
+pharmacode2
+ean2
+ean5
 ```
 
 ## `symbolgen dataset barcode`
@@ -244,6 +315,14 @@ Prints the payload profile metadata as a single JSON array line (formatted here 
     "symbologies": ["pdf417", "azteccode", "qrcode", "datamatrix"] },
   { "id": "taxstamp", "description": "Excise tax-stamp profiles (TS1, GS1, GS1 Digital Link, EU 2018/574, raw)",
     "symbologies": ["datamatrix", "qrcode", "dotcode", "code128", "gs1datamatrix"] },
-  { "id": "vcard", "description": "vCard 2.1 / 3.0 / 4.0 contact payload", "symbologies": ["qrcode"] }
+  { "id": "vcard", "description": "vCard 2.1 / 3.0 / 4.0 contact payload", "symbologies": ["qrcode"] },
+  { "id": "ndef", "description": "NFC Forum NDEF message (URI, Text, MIME, Smart Poster, AAR, external, raw)",
+    "symbologies": ["qrcode", "datamatrix", "azteccode"] },
+  { "id": "hibcc", "description": "HIBCC primary data string with mod-43 check character",
+    "symbologies": ["code128", "code39"] },
+  { "id": "isbt128", "description": "ISBT 128-style donation/product data content with mod-1023 check",
+    "symbologies": ["code128", "datamatrix"] },
+  { "id": "uic9183", "description": "UIC 918.3 / TAP TSI rail ticket data container (U_HEAD, U_TLAY)",
+    "symbologies": ["azteccode", "pdf417", "qrcode", "datamatrix"] }
 ]
 ```

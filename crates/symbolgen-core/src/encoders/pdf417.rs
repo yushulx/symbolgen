@@ -307,6 +307,7 @@ pub struct Pdf417Output {
     /// Row indicator values per row (`(left_indicator, right_indicator, cluster_base)`).
     pub indicators: Vec<(usize, usize, usize)>,
     pub repair_budget: usize,
+    pub truncated: bool,
 }
 
 fn bits_of17(value: u32) -> Vec<u8> {
@@ -320,6 +321,28 @@ pub fn encode_pdf417_rich(
     rows_opt: Option<u32>,
     strategy: PdfCompaction,
 ) -> EncodeResult<Pdf417Output> {
+    encode_pdf417_rich_opts(
+        text,
+        ec_level_opt,
+        columns_opt,
+        rows_opt,
+        strategy,
+        false,
+        &[],
+    )
+}
+
+/// Rich PDF417 encoding with optional Compact/Truncated layout and a pre-built
+/// Macro PDF417 control block appended to the payload codewords.
+pub fn encode_pdf417_rich_opts(
+    text: &str,
+    ec_level_opt: Option<u8>,
+    columns_opt: Option<u32>,
+    rows_opt: Option<u32>,
+    strategy: PdfCompaction,
+    truncated: bool,
+    macro_codewords: &[u16],
+) -> EncodeResult<Pdf417Output> {
     let level = ec_level_opt.unwrap_or(2);
     if level > 8 {
         return Err(EncodeError::param(
@@ -329,7 +352,8 @@ pub fn encode_pdf417_rich(
         ));
     }
     let k = 1usize << (level as usize + 1);
-    let payload = payload_codewords(text, strategy);
+    let mut payload = payload_codewords(text, strategy);
+    payload.extend_from_slice(macro_codewords);
     let m = payload.len();
     if m + k + 1 > MAX_TOTAL {
         return Err(EncodeError::capacity(
@@ -393,7 +417,11 @@ pub fn encode_pdf417_rich(
     let mut codewords = data.clone();
     codewords.extend_from_slice(&parity);
 
-    let width = 17 * columns + 69;
+    let width = if truncated {
+        17 * columns + 35
+    } else {
+        17 * columns + 69
+    };
     let mut matrix = Vec::with_capacity(rows * width);
     let mut indicators = Vec::with_capacity(rows);
     for r in 0..rows {
@@ -418,8 +446,12 @@ pub fn encode_pdf417_rich(
             let idx = r * columns + c;
             matrix.extend(bits_of17(CLUSTERS[cluster][codewords[idx] as usize]));
         }
-        matrix.extend(bits_of17(CLUSTERS[cluster][rri]));
-        matrix.extend(STOP_PATTERN.bytes().map(|b| b - b'0'));
+        if truncated {
+            matrix.push(1);
+        } else {
+            matrix.extend(bits_of17(CLUSTERS[cluster][rri]));
+            matrix.extend(STOP_PATTERN.bytes().map(|b| b - b'0'));
+        }
     }
 
     Ok(Pdf417Output {
@@ -437,7 +469,94 @@ pub fn encode_pdf417_rich(
         width,
         indicators,
         repair_budget: k / 2,
+        truncated,
     })
+}
+
+/// Builds the Macro PDF417 control block codewords from options (empty when
+/// no macro option is supplied).
+fn macro_pdf417_codewords(opts: &crate::model::EncodeOptions) -> EncodeResult<Vec<u16>> {
+    let requested = opts.macro_segment_index.is_some()
+        || opts.macro_file_id.is_some()
+        || opts.macro_last.is_some()
+        || opts.macro_segment_count.is_some();
+    if !requested {
+        return Ok(Vec::new());
+    }
+    let index = opts.macro_segment_index.ok_or_else(|| {
+        EncodeError::param(
+            "macroSegmentIndex",
+            "",
+            "Micro/Macro PDF417 requires macroSegmentIndex when any macro option is set",
+        )
+    })?;
+    if index > 99_998 {
+        return Err(EncodeError::param(
+            "macroSegmentIndex",
+            index.to_string(),
+            "Macro PDF417 segment index must be 0..=99998",
+        ));
+    }
+    let file_id = opts.macro_file_id.as_deref().map(str::trim).unwrap_or("");
+    if file_id.is_empty() {
+        return Err(EncodeError::param(
+            "macroFileId",
+            "",
+            "Macro PDF417 requires a numeric macroFileId",
+        ));
+    }
+    if !file_id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(EncodeError::param(
+            "macroFileId",
+            file_id,
+            "Macro PDF417 file ID must contain digits only (grouped as 3-digit codewords)",
+        ));
+    }
+    if file_id.len() > 12 {
+        return Err(EncodeError::param(
+            "macroFileId",
+            file_id,
+            "Macro PDF417 file ID is limited to 12 digits",
+        ));
+    }
+    let mut out: Vec<u16> = Vec::new();
+    out.push(928); // Macro PDF417 marker
+                   // Segment index: 100000 + index encoded as two base-900 codewords.
+    let encoded_index = 100_000u32 + index;
+    out.push((encoded_index / 900) as u16);
+    out.push((encoded_index % 900) as u16);
+    // File ID: left-pad to a multiple of 3 digits, each group is one codeword 0..899.
+    let pad = (3 - file_id.len() % 3) % 3;
+    let padded = format!("{}{}", "0".repeat(pad), file_id);
+    for chunk in padded.as_bytes().chunks(3) {
+        let text = std::str::from_utf8(chunk).unwrap_or("000");
+        let value: u32 = text.parse().unwrap_or(999);
+        if value >= 900 {
+            return Err(EncodeError::param(
+                "macroFileId",
+                file_id,
+                format!("Macro PDF417 file ID group \"{text}\" must be 000..899"),
+            ));
+        }
+        out.push(value as u16);
+    }
+    if opts.macro_last.unwrap_or(false) {
+        if let Some(count) = opts.macro_segment_count {
+            if count == 0 || count > 99_999 {
+                return Err(EncodeError::param(
+                    "macroSegmentCount",
+                    count.to_string(),
+                    "Macro PDF417 segment count must be 1..=99999",
+                ));
+            }
+            out.push(923); // Begin optional field
+            out.push(1); // Segment count field ID
+            let digits = count.to_string();
+            out.extend(numeric_to_codewords(digits.as_bytes()));
+        }
+        out.push(922); // Macro PDF417 terminator (last segment)
+    }
+    Ok(out)
 }
 
 /// Encodes PDF417 into the unified `Symbol` model.
@@ -455,12 +574,16 @@ pub fn encode_pdf417_symbol(
         Some("text_byte") | Some("text-byte") => PdfCompaction::TextByte,
         _ => PdfCompaction::Auto,
     };
-    let p = encode_pdf417_rich(
+    let truncated = opts.truncated.unwrap_or(false);
+    let macro_cw = macro_pdf417_codewords(opts)?;
+    let p = encode_pdf417_rich_opts(
         text,
         Some(opts.numeric_ec_level(2)),
         opts.columns,
         opts.rows,
         strategy,
+        truncated,
+        &macro_cw,
     )?;
 
     // Build fine-grained segments for start pattern, indicators, codewords and stop pattern per row.
@@ -526,22 +649,33 @@ pub fn encode_pdf417_symbol(
                 (start..start + 17).collect(),
             );
         }
-        push_seg(
-            &mut segments,
-            format!("rri-{r}"),
-            format!("Row {r} right row indicator"),
-            SegmentRole::RowIndicator,
-            SegmentGroup::Header,
-            ((row_offset + 34 + p.columns * 17)..(row_offset + 51 + p.columns * 17)).collect(),
-        );
-        push_seg(
-            &mut segments,
-            format!("stop-{r}"),
-            format!("Row {r} stop pattern"),
-            SegmentRole::Stop,
-            SegmentGroup::Function,
-            ((row_offset + 51 + p.columns * 17)..(row_offset + 69 + p.columns * 17)).collect(),
-        );
+        if p.truncated {
+            push_seg(
+                &mut segments,
+                format!("stop-{r}"),
+                format!("Row {r} compact stop module"),
+                SegmentRole::Stop,
+                SegmentGroup::Function,
+                ((row_offset + 34 + p.columns * 17)..(row_offset + 35 + p.columns * 17)).collect(),
+            );
+        } else {
+            push_seg(
+                &mut segments,
+                format!("rri-{r}"),
+                format!("Row {r} right row indicator"),
+                SegmentRole::RowIndicator,
+                SegmentGroup::Header,
+                ((row_offset + 34 + p.columns * 17)..(row_offset + 51 + p.columns * 17)).collect(),
+            );
+            push_seg(
+                &mut segments,
+                format!("stop-{r}"),
+                format!("Row {r} stop pattern"),
+                SegmentRole::Stop,
+                SegmentGroup::Function,
+                ((row_offset + 51 + p.columns * 17)..(row_offset + 69 + p.columns * 17)).collect(),
+            );
+        }
     }
 
     Ok(Symbol {

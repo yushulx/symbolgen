@@ -162,6 +162,49 @@ export class SymbolGen {
   expectedFields(profile, fields) {
     return JSON.parse(wasm.payload_expected(profile, JSON.stringify(fields)));
   }
+
+  templateCatalog() {
+    return JSON.parse(wasm.template_catalog());
+  }
+
+  markCatalog() {
+    return JSON.parse(wasm.mark_catalog());
+  }
+
+  renderTemplate(template, request) {
+    const req = JSON.stringify(request || {});
+    try {
+      const result = JSON.parse(wasm.template_meta(template, req));
+      result.png = wasm.template_png(template, req);
+      result.pdf = wasm.template_pdf(template, req);
+      return result;
+    } catch (e) {
+      throw toError(e);
+    }
+  }
+
+  renderMark(kind, request) {
+    const req = JSON.stringify(request || {});
+    try {
+      const result = JSON.parse(wasm.mark_meta(kind, req));
+      result.png = wasm.mark_png(kind, req);
+      result.pdf = wasm.mark_pdf(kind, req);
+      return result;
+    } catch (e) {
+      throw toError(e);
+    }
+  }
+
+  renderArtQr(request) {
+    const req = JSON.stringify(request || {});
+    try {
+      const result = JSON.parse(wasm.art_qr_meta(req));
+      result.png = wasm.art_qr_png(req);
+      return result;
+    } catch (e) {
+      throw toError(e);
+    }
+  }
 }
 
 export default SymbolGen;

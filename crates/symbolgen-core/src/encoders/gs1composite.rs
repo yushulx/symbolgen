@@ -1238,7 +1238,7 @@ fn build_ean_like_composite(
             "A Composite Component must be provided following a pipe character",
         ));
     }
-    let linear = linear::encode_ean_upc(linear_sym, linear_text)?;
+    let linear = linear::encode_ean_upc(linear_sym, linear_text, &EncodeOptions::default())?;
     let runs = match &linear.geometry {
         Geometry::Linear { runs, .. } => runs.clone(),
         _ => {

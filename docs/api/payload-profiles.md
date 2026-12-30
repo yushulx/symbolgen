@@ -79,7 +79,14 @@ Fields (shorthand keys) or explicit `elements: [{ "ai": "01", "value": "..." }]`
   digits and reports `replaceValue` fixes for wrong check digits or invalid values.
 - `parse_payload("gs1" | "gs1dl", raw)` accepts `(AI)` HRI text, raw element strings with `GS`
   separators and `https://` Digital Link URIs. Result: `inputKind`, `elements[]` (`ai`, `title`,
-  `value`), `hri`, `fnc1`, `issues`, `normalized`.
+  `value`), `hri`, `fnc1`, `issues`, `normalized`, plus `digitalLink` for URI input.
+- Advanced Digital Link decomposition: `gs1::parse_digital_link_uri(uri)` (and the
+  `digitalLink` object of `gs1::parse` / `parse_payload`) returns `baseUrl`, `primaryKey`
+  (`ai`, `title`, `value`), `qualifiers[]` from path segments, `queryElements[]` from query
+  keys that are GS1 AIs, `attributes[]` for non-GS1 query key/value pairs (including
+  `linkType`, also lifted to `linkType`), `unknown[]` with reasons for orphan segments or
+  invalid keys, and `hasQualifiers` (`true` when qualifiers or query elements exist).
+  Element-string input sets `digitalLink: null`.
 - `build_payload("gs1dl", fields)` builds a Digital Link URI (optional `host`, default
   `https://id.gs1.org`).
 
@@ -342,6 +349,102 @@ At least one of name, company, email or phone is required.
 symbolgen payload build -p vcard --fields '{"givenName":"Ada","familyName":"Lovelace","company":"Analytical Engines","email":"ada@example.com","phone":"+44 20 7946 0958"}'
 ```
 
+## `ndef`
+
+NFC Forum Type 2 / Type 4 NDEF message builder and parser. Suggested carriers: `qrcode`,
+`datamatrix`, `azteccode` (payloads are text-safe Base64 or hex).
+
+| Field | Notes |
+| --- | --- |
+| `kind` | Record type for a single-record shorthand: `uri` (default), `text`, `mime`, `smartposter`, `aar`, `external`, `empty`, `absoluteuri`, `raw`. |
+| `uri` / `text` / `language` / `encoding` | URI (compressed with the NFC URI prefix table when a well-known prefix matches) or Text record payload (`encoding` `utf8` default or `utf16`; open type). |
+| `mimeType` / `data` | MIME record (`data` is text unless `payloadBase64` is given). |
+| `package` | Android Application Record package name. |
+| `domainType` / `data` | External record (`domain:type`). |
+| `payloadBase64` / `typeBytes` / `tnf` | Generic record fields for `raw` or custom records. |
+| `records` | Array of record objects to build a multi-record message (`MB`/`ME` flags and `SR`/`IL` fields are computed). |
+| `format` | `base64` (default) or `hex` output encoding for `build_payload`. |
+
+- `ndef::parse_payload(raw)` returns `{ ok, recordCount, size, records[], errors[], encoding, hex }`;
+  each record carries `kind`, `tnf`, `id`, and kind-specific fields (`uri`, `text`, `language`,
+  `mimeType`, `data`, `package`, `domainType`, nested `records` for Smart Poster).
+- `ndef::parse_bytes(&[u8])` parses raw binary NDEF from a tag dump.
+- `validate_payload("ndef", fields)` builds a candidate record/message, reports schema errors as
+  issues and returns `canonicalPayload` in the requested format; `expected_fields` returns the
+  parsed ground-truth record view.
+
+```bash
+symbolgen payload build -p ndef --fields '{"kind":"uri","uri":"https://www.example.com"}'
+# d1010c55026578616d706c652e636f6d  ({"format":"hex"} gives the same string)
+```
+
+## `hibcc`
+
+Health Industry Bar Code (HIBCC) primary data content: `+` + 4-character Labeler Identification
+Code (LIC) + product/catalog number (PCN) + mod-43 check character computed over the Code 39
+alphabet (`0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%`, sum starting at 41). Suggested carriers:
+`code128`, `code39`.
+
+| Field | Notes |
+| --- | --- |
+| `lic` | 4-character Labeler Identification Code (aliases `labelerId`, `labelerIdentificationCode`). |
+| `productNumber` | Product/catalog number, 1–18 characters (aliases `pcn`, `productCode`, `catalogNumber`). |
+| `checkCharacter` | Optional pre-computed check character (must agree with the calculated value). |
+
+- `hibcc::build(fields)` returns `+LICPCN<check>` (for example `+A123BJC5D6E71G`).
+- `hibcc::check_char(data)` returns the check character; `hibcc::parse(raw)` returns
+  `{ ok, profile, lic, productNumber, checkCharacter, expectedCheckCharacter, checkValid }` and
+  tolerates Code 39 `*...*` wrappers. A tampered check character sets `ok: false`.
+- `validate_payload("hibcc", fields)` / `expected_fields` expose `barcodeData`, `lic`,
+  `productNumber`, `checkCharacter`.
+
+## `isbt128`
+
+ISBT 128-style blood/tissue product data content (documented data-content subset, not a Code 128
+symbology encoder): `=` donation identification number, `>` product code, `}` expiry,
+`~` collection (optional), `\` ABO/Rh (optional), followed by `|NNN` where `NNN` is the mod-1023
+weighted check value. Suggested carriers: `code128`, `datamatrix`.
+
+| Field | Notes |
+| --- | --- |
+| `din` | 13 alphanumeric characters (alias `donationIdentificationNumber`). |
+| `productCode` | 1–8 alphanumeric characters (alias `product`). |
+| `expiryDate` / `expiryDateTime` | `YYMMDD` or `YYYYMMDD`. |
+| `collectionDate` / `collectionDateTime` | Optional, 6 or 8 digits. |
+| `abo`, `rh` | Optional blood group (`A`, `B`, `AB`, `O`) and Rh (`+` / `-`); `abo: "AB"` is emitted as two characters. |
+
+- `isbt128::check_value(data)` returns the 0–1022 weighted check value: character value
+  (`ASCII - 31`) × position weight (`(i % 19) + 2`), summed modulo 1023.
+- `isbt128::build(fields)` returns `=DIN>PRODUCT}EXPIRY[~COLLECTION][\ABO]|NNN`;
+  `isbt128::parse(raw)` returns `{ ok, profile, fields{din, productCode, expiryDate,
+  collectionDate, abo, rh}, checkValue, checkValid }`.
+
+## `uic9183`
+
+UIC 918.3 / TAP TSI Annex B.7–B.12 rail ticket data container (TLB) record sequence. Suggested
+carriers: `azteccode`, `pdf417`, `qrcode`, `datamatrix`.
+
+| Field | Notes |
+| --- | --- |
+| `companyCode` | 4 digits (default `0080`). |
+| `ticketKey` | Unambiguous key, up to 20 characters (aliases `key`, `unambiguousKey`). |
+| `editionTime` | 12 digits `DDMMYYYYHHMM` (alias `issueTime`). |
+| `flags` | 0–7 bitmask, or booleans `international`, `agent`, `specimen`. |
+| `editionLanguage`, `secondLanguage` | 2-letter codes (default `en`, second default empty). |
+| `layout` | `{ "standard": "RCT2", "fields": [...] }`, or top-level `layoutFields[]`; each field has `line` 0–14, `column` 0–71, `height`/`width` 1–99, `format` 0–9 and `text` (≤ 9999 UTF-8 bytes). |
+| `extraRecords` | `[{ "id": "0080VU", "version": "01", "data": "..." }]` raw carrier records appended after the layout. |
+
+- `uic9183::build(fields)` returns the record stream starting with `U_HEAD` (53 characters),
+  followed by `U_TLAY` and any extra records. International tickets require layout standard
+  `RCT2`; parse flags violations in `errors[]`.
+- `uic9183::parse(raw)` returns `{ ok, profile, recordCount, header{companyCode, ticketKey,
+  editionTime, editionDateTime, flags, international, agent, specimen, editionLanguage,
+  secondLanguage, length}, layout{layoutStandard, fieldCount, length, fields[]}, records[], errors[] }`.
+- `uic9183::looks_like(raw)` recognises the `U_HEAD` prefix for `parse_payload("auto", …)`.
+- Detached sealing helpers `uic9183::sign_payload(payload, key)` and
+  `uic9183::verify_payload(payload, signature, public_key)` reuse the deterministic ECDSA P-256 /
+  SHA-256 scheme shared with BCBP; they sign the barcode text as a companion value.
+
 ## Profile helper modules (Rust)
 
 The Rust crate also exposes profile-specific helpers that are not part of the generic JSON
@@ -354,3 +457,8 @@ contract:
   JSON with `lines`, `checkDigits`, `warnings` and parsed checks)
 - `payload::taxstamp::{PROFILES, build, parse, expected_fields}`
 - `payload::vcard::{build, parse, capacity_summary}`
+- `payload::gs1::parse_digital_link_uri`
+- `payload::ndef::{build_payload, parse_payload, parse_bytes, expected_fields}`
+- `payload::hibcc::{build, parse, check_char}`
+- `payload::isbt128::{build, parse, check_value}`
+- `payload::uic9183::{build, parse, looks_like, sign_payload, verify_payload, expected_fields}`

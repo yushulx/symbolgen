@@ -19,60 +19,8 @@ pub fn version() -> String {
 /// Returns the list of supported symbology names as a JSON array.
 #[wasm_bindgen]
 pub fn list_symbologies() -> String {
-    let ids = [
-        "qrcode",
-        "gs1qrcode",
-        "gs1dlqrcode",
-        "microqrcode",
-        "datamatrix",
-        "gs1datamatrix",
-        "gs1dldatamatrix",
-        "datamatrixrectangular",
-        "pdf417",
-        "micropdf417",
-        "azteccode",
-        "maxicode",
-        "dotcode",
-        "gs1dotcode",
-        "ean13",
-        "ean8",
-        "upca",
-        "upce",
-        "code128",
-        "code128a",
-        "code128b",
-        "code128c",
-        "gs1-128",
-        "gs1-128composite",
-        "gs1composite",
-        "code39",
-        "code93",
-        "rationalizedCodabar",
-        "interleaved2of5",
-        "itf14",
-        "msi",
-        "pharmacode",
-        "databaromni",
-        "databartruncated",
-        "databarstacked",
-        "databarstackedomni",
-        "databarlimited",
-        "databarexpanded",
-        "databarexpandedstacked",
-        "royalmail",
-        "code11",
-        "industrial2of5",
-        "matrix2of5",
-        "code32",
-        "postnet",
-        "planet",
-        "onecode",
-        "kix",
-        "auspost",
-        "patch",
-    ];
     let mut out = String::from("[");
-    for (i, id) in ids.iter().enumerate() {
+    for (i, id) in symbolgen_core::SYMBOLOGY_NAMES.iter().enumerate() {
         if i > 0 {
             out.push(',');
         }
@@ -205,4 +153,70 @@ pub fn payload_expected(profile: &str, fields_json: &str) -> Result<String, JsVa
 #[wasm_bindgen]
 pub fn payload_profiles() -> String {
     symbolgen::payload::list_profiles().to_string()
+}
+
+/// Lists document template ids and descriptions as JSON.
+#[wasm_bindgen]
+pub fn template_catalog() -> String {
+    symbolgen::template_catalog_json()
+}
+
+/// Lists non-barcode mark ids and descriptions as JSON.
+#[wasm_bindgen]
+pub fn mark_catalog() -> String {
+    symbolgen::mark_catalog_json()
+}
+
+/// Renders a document template to PNG bytes.
+#[wasm_bindgen]
+pub fn template_png(template: &str, request_json: &str) -> Result<Vec<u8>, JsValue> {
+    symbolgen::template_png(template, request_json).map_err(js_error)
+}
+
+/// Renders a document template to a vector PDF document.
+#[wasm_bindgen]
+pub fn template_pdf(template: &str, request_json: &str) -> Result<Vec<u8>, JsValue> {
+    symbolgen::template_pdf(template, request_json).map_err(js_error)
+}
+
+/// Renders a document template and returns geometry plus metadata as JSON.
+#[wasm_bindgen]
+pub fn template_meta(template: &str, request_json: &str) -> Result<String, JsValue> {
+    symbolgen::template_meta(template, request_json)
+        .and_then(|v| serde_json::to_string(&v).map_err(|e| e.to_string()))
+        .map_err(js_error)
+}
+
+/// Renders a non-barcode mark to PNG bytes.
+#[wasm_bindgen]
+pub fn mark_png(kind: &str, request_json: &str) -> Result<Vec<u8>, JsValue> {
+    symbolgen::mark_png(kind, request_json).map_err(js_error)
+}
+
+/// Renders a non-barcode mark to a vector PDF document.
+#[wasm_bindgen]
+pub fn mark_pdf(kind: &str, request_json: &str) -> Result<Vec<u8>, JsValue> {
+    symbolgen::mark_pdf(kind, request_json).map_err(js_error)
+}
+
+/// Renders a non-barcode mark and returns geometry plus metadata as JSON.
+#[wasm_bindgen]
+pub fn mark_meta(kind: &str, request_json: &str) -> Result<String, JsValue> {
+    symbolgen::mark_meta(kind, request_json)
+        .and_then(|v| serde_json::to_string(&v).map_err(|e| e.to_string()))
+        .map_err(js_error)
+}
+
+/// Renders a stylised QR code to PNG bytes.
+#[wasm_bindgen]
+pub fn art_qr_png(request_json: &str) -> Result<Vec<u8>, JsValue> {
+    symbolgen::art_qr_png(request_json).map_err(js_error)
+}
+
+/// Renders a stylised QR code and returns geometry plus the scannability report as JSON.
+#[wasm_bindgen]
+pub fn art_qr_meta(request_json: &str) -> Result<String, JsValue> {
+    symbolgen::art_qr_meta(request_json)
+        .and_then(|v| serde_json::to_string(&v).map_err(|e| e.to_string()))
+        .map_err(js_error)
 }

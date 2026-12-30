@@ -25,6 +25,13 @@ enum OutputFormat {
     Json,
 }
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum DocFormat {
+    Png,
+    Pdf,
+    Json,
+}
+
 #[derive(Subcommand)]
 enum Commands {
     /// Encode a symbol and render it.
@@ -55,10 +62,54 @@ enum Commands {
         #[command(subcommand)]
         action: DatasetAction,
     },
+    /// Render a document template (label, card, boarding pass, MRZ page, ...).
+    Template {
+        /// Template id (see `symbolgen templates`).
+        template: String,
+        /// Template request JSON (`fields` plus optional `dpi`); omitting or "-" reads stdin.
+        #[arg(short, long)]
+        request: Option<String>,
+        /// Output format.
+        #[arg(short, long, value_enum, default_value = "png")]
+        format: DocFormat,
+        /// Output file; stdout when omitted (binary formats require a file).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Render a non-barcode mark (MICR, OMR, calibration chart, receipt, stamp, ...).
+    Mark {
+        /// Mark kind (see `symbolgen marks`).
+        kind: String,
+        /// Mark request JSON (`fields` plus optional `dpi`); omitting or "-" reads stdin.
+        #[arg(short, long)]
+        request: Option<String>,
+        /// Output format.
+        #[arg(short, long, value_enum, default_value = "png")]
+        format: DocFormat,
+        /// Output file; stdout when omitted (binary formats require a file).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Render a stylised art QR code with a scannability report.
+    ArtQr {
+        /// Art QR request JSON (`text` plus styling options); omitting or "-" reads stdin.
+        #[arg(short, long)]
+        request: Option<String>,
+        /// Output format.
+        #[arg(short, long, value_enum, default_value = "png")]
+        format: DocFormat,
+        /// Output file; stdout when omitted (binary formats require a file).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
     /// List supported symbology names.
     Symbologies,
     /// List supported structured payload profiles.
     Profiles,
+    /// List document template ids and descriptions.
+    Templates,
+    /// List non-barcode mark kinds and descriptions.
+    Marks,
 }
 
 #[derive(Subcommand)]
@@ -155,6 +206,10 @@ fn read_input(text: Option<String>, file: Option<PathBuf>) -> Result<String, Str
     }
     match text {
         Some(t) if t == "-" => read_stdin(),
+        Some(t) if t.starts_with('@') && t.len() > 1 => {
+            let path = PathBuf::from(&t[1..]);
+            fs::read_to_string(&path).map_err(|e| format!("failed to read {}: {e}", path.display()))
+        }
         Some(t) => Ok(t),
         None => read_stdin(),
     }
@@ -212,59 +267,7 @@ fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
         Commands::Symbologies => {
-            let ids = [
-                "qrcode",
-                "gs1qrcode",
-                "gs1dlqrcode",
-                "microqrcode",
-                "datamatrix",
-                "gs1datamatrix",
-                "gs1dldatamatrix",
-                "datamatrixrectangular",
-                "pdf417",
-                "micropdf417",
-                "azteccode",
-                "maxicode",
-                "dotcode",
-                "gs1dotcode",
-                "ean13",
-                "ean8",
-                "upca",
-                "upce",
-                "code128",
-                "code128a",
-                "code128b",
-                "code128c",
-                "gs1-128",
-                "gs1-128composite",
-                "gs1composite",
-                "code39",
-                "code93",
-                "rationalizedCodabar",
-                "interleaved2of5",
-                "itf14",
-                "msi",
-                "pharmacode",
-                "databaromni",
-                "databartruncated",
-                "databarstacked",
-                "databarstackedomni",
-                "databarlimited",
-                "databarexpanded",
-                "databarexpandedstacked",
-                "royalmail",
-                "code11",
-                "industrial2of5",
-                "matrix2of5",
-                "code32",
-                "postnet",
-                "planet",
-                "onecode",
-                "kix",
-                "auspost",
-                "patch",
-            ];
-            for id in ids {
+            for id in symbolgen::SYMBOLOGY_NAMES {
                 println!("{id}");
             }
             Ok(())
@@ -272,6 +275,81 @@ fn run() -> Result<(), String> {
         Commands::Profiles => {
             println!("{}", symbolgen::payload::list_profiles());
             Ok(())
+        }
+        Commands::Templates => {
+            let catalog = symbolgen::template_catalog();
+            let json = serde_json::to_string_pretty(&catalog).map_err(|e| e.to_string())?;
+            write_output(json.as_bytes(), &None, false)
+        }
+        Commands::Marks => {
+            let catalog = symbolgen::mark_catalog();
+            let json = serde_json::to_string_pretty(&catalog).map_err(|e| e.to_string())?;
+            write_output(json.as_bytes(), &None, false)
+        }
+        Commands::Template {
+            template,
+            request,
+            format,
+            output,
+        } => {
+            let req = read_input(request, None)?;
+            match format {
+                DocFormat::Png => {
+                    let png = symbolgen::template_png(&template, &req)?;
+                    write_output(&png, &output, true)
+                }
+                DocFormat::Pdf => {
+                    let pdf = symbolgen::template_pdf(&template, &req)?;
+                    write_output(&pdf, &output, true)
+                }
+                DocFormat::Json => {
+                    let meta = symbolgen::template_meta(&template, &req)?;
+                    let json = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
+                    write_output(json.as_bytes(), &output, false)
+                }
+            }
+        }
+        Commands::Mark {
+            kind,
+            request,
+            format,
+            output,
+        } => {
+            let req = read_input(request, None)?;
+            match format {
+                DocFormat::Png => {
+                    let png = symbolgen::mark_png(&kind, &req)?;
+                    write_output(&png, &output, true)
+                }
+                DocFormat::Pdf => {
+                    let pdf = symbolgen::mark_pdf(&kind, &req)?;
+                    write_output(&pdf, &output, true)
+                }
+                DocFormat::Json => {
+                    let meta = symbolgen::mark_meta(&kind, &req)?;
+                    let json = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
+                    write_output(json.as_bytes(), &output, false)
+                }
+            }
+        }
+        Commands::ArtQr {
+            request,
+            format,
+            output,
+        } => {
+            let req = read_input(request, None)?;
+            match format {
+                DocFormat::Png => {
+                    let png = symbolgen::art_qr_png(&req)?;
+                    write_output(&png, &output, true)
+                }
+                DocFormat::Pdf => Err("art QR supports --format png or --format json only".into()),
+                DocFormat::Json => {
+                    let meta = symbolgen::art_qr_meta(&req)?;
+                    let json = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
+                    write_output(json.as_bytes(), &output, false)
+                }
+            }
         }
         Commands::Encode {
             symbology,

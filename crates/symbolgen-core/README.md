@@ -5,12 +5,14 @@ Symbology encoders and the structure-annotated `Symbol` intermediate representat
 
 ## Features
 
-- 50 symbologies: EAN-13/8, UPC-A/E, Code 128 (auto A/B/C), Code 39, Code 93, Codabar, ITF, MSI,
-  Pharmacode, Code 11, Industrial/Matrix 2 of 5, Code 32, GS1-128, GS1 Composite (`gs1-128composite`
-  and `gs1composite` with EAN/UPC/DataBar linear components), PATCH Code, QR, Micro QR, GS1 QR,
-  GS1 Digital Link QR, Data Matrix (square and rectangular/DMRE), GS1 Data Matrix, PDF417,
-  MicroPDF417, Aztec (full/compact/rune), MaxiCode, DotCode, GS1 DotCode, RM4SCC, KIX, POSTNET,
-  PLANET, OneCode and Australia Post.
+- 60 symbologies: EAN-13/8, UPC-A/E (with EAN-2/EAN-5 add-ons), Code 128 (auto A/B/C), Code 39,
+  Code 93, Codabar, ITF, MSI, Pharmacode, Pharmacode Two-Track, Code 11, Industrial/Matrix 2 of 5,
+  Code 32, Telepen, GS1-128, GS1 Composite (`gs1-128composite` and `gs1composite` with
+  EAN/UPC/DataBar linear components), PATCH Code, QR (Kanji and Structured Append), Micro QR,
+  GS1 QR, GS1 Digital Link QR, rMQR, Data Matrix (square and rectangular/DMRE), GS1 Data Matrix,
+  Han Xin, Grid Matrix, PDF417 (compact/truncated and Macro), MicroPDF417, Aztec
+  (full/compact/rune), MaxiCode, DotCode, GS1 DotCode, Royal Mail Mailmark 2D, RM4SCC, KIX,
+  POSTNET, PLANET, OneCode, Australia Post, Japan Post and USPS FIM.
 - Every encoder returns the same `Symbol` IR: the module matrix, named `segments` (roles, groups,
   run/cell indices, optional text), codeword values, Reed-Solomon block layout, compactness and
   capacity information, and symbology metadata.

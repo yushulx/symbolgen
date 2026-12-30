@@ -2,10 +2,10 @@
 
 SymbolGen generates two related kinds of things:
 
-1. **Barcode / symbol symbols** — the 50 symbologies listed below, identified by a canonical
+1. **Barcode / symbol symbols** — the 60 symbologies listed below, identified by a canonical
    name such as `qrcode`, `gs1-128` or `patch`. The same name is used in Rust
    (`SymbologyId`), JSON requests (`"symbology"`), the CLI (`--symbology`) and WebAssembly.
-2. **Structured documents and payloads** — the 8 payload profiles such as `mrz`, `aamva`,
+2. **Structured documents and payloads** — the 12 payload profiles such as `mrz`, `aamva`,
    `bcbp` or `gs1`. These build validated text payloads (for example the lines of an ICAO 9303
    MRZ) which can be printed as a document zone or carried inside any suitable symbol.
 
@@ -14,7 +14,7 @@ SymbolGen generates two related kinds of things:
 | Where | Constant / definition |
 | --- | --- |
 | Rust | `symbolgen::SymbologyId` (re-exported from `symbolgen-core`), variants in the table below |
-| C ABI | `SYMBOLGEN_SYMBOLOGY_*` macros in `crates/symbolgen-ffi/include/symbolgen.h`, plus `SYMBOLGEN_SYMBOLOGY_COUNT` (50) and `symbolgen_list_symbologies()` |
+| C ABI | `SYMBOLGEN_SYMBOLOGY_*` macros in `crates/symbolgen-ffi/include/symbolgen.h`, plus `SYMBOLGEN_SYMBOLOGY_COUNT` (60) and `symbolgen_list_symbologies()` |
 | WebAssembly | `list_symbologies()` / `listSymbologies()` returns the canonical-name array |
 | JSON / CLI | the canonical-name string, for example `{"symbology":"qrcode"}` or `--symbology patch` |
 
@@ -28,7 +28,7 @@ char *png_json = symbolgen_encode_json(
     "{\"symbology\":\"" SYMBOLGEN_SYMBOLOGY_QRCODE "\",\"text\":\"HELLO\",\"scale\":8}");
 ```
 
-### The 50 symbologies
+### The 60 symbologies
 
 | Canonical name | Rust `SymbologyId` | C macro | Category | Notes |
 | --- | --- | --- | --- | --- |
@@ -82,9 +82,25 @@ char *png_json = symbolgen_encode_json(
 | `kix` | `Kix` | `SYMBOLGEN_SYMBOLOGY_KIX` | Postal 4-state | Royal Mail KIX customer barcode |
 | `auspost` | `AusPost` | `SYMBOLGEN_SYMBOLOGY_AUSPOST` | Postal 4-state | Australia Post 4-State barcode |
 | `patch` | `Patch` | `SYMBOLGEN_SYMBOLOGY_PATCH` | Document scanning | TWAIN / Kodak PATCH Code (Patch 1, 2, 3, 4, 6 and T) |
+| `rmqr` | `Rmqr` | `SYMBOLGEN_SYMBOLOGY_RMQR` | 2D matrix | Rectangular Micro QR Code (ISO/IEC 23941), 32 sizes `R7x43`–`R17x139`; `version` (size name or 1–32), `ecLevel` (`M`/`H`) |
+| `hanxin` | `HanXin` | `SYMBOLGEN_SYMBOLOGY_HANXIN` | 2D matrix | Han Xin Code (GB/T 21049); versions 1–84, `ecLevel` `L1`–`L4` (default `L2`), `mask` 0–3 |
+| `gridmatrix` | `GridMatrix` | `SYMBOLGEN_SYMBOLOGY_GRIDMATRIX` | 2D matrix | Grid Matrix (GB/T 27766); layers 1–13, `ecLevel` 1–5, `readerinit` |
+| `mailmark` | `Mailmark` | `SYMBOLGEN_SYMBOLOGY_MAILMARK` | Postal 2D | Royal Mail Mailmark 2D (CMDM, Data Matrix based); `version` `7`/`9`/`29` or `24x24`/`32x32`/`16x48` (auto by length) |
+| `japanpost` | `JapanPost` | `SYMBOLGEN_SYMBOLOGY_JAPANPOST` | Postal 4-state | Japan Post 4-state customer barcode (Kasutama) |
+| `fim` | `Fim` | `SYMBOLGEN_SYMBOLOGY_FIM` | Postal 1D | USPS Facing Identification Mark A–E |
+| `telepen` | `Telepen` | `SYMBOLGEN_SYMBOLOGY_TELEPEN` | Specialized 1D | Telepen full ASCII; `mode: "compressed"` / `"numeric"` for compressed numeric pairs |
+| `pharmacode2` | `PharmacodeTwoTrack` | `SYMBOLGEN_SYMBOLOGY_PHARMACODE2` | Specialized 2-row | Pharmacode Two-Track (values 4–64570080) |
+| `ean2` | `Ean2` | `SYMBOLGEN_SYMBOLOGY_EAN2` | Retail add-on | EAN-2 supplemental add-on (standalone or via `addon` on EAN-13 / UPC-A / EAN-8 / UPC-E) |
+| `ean5` | `Ean5` | `SYMBOLGEN_SYMBOLOGY_EAN5` | Retail add-on | EAN-5 supplemental add-on (standalone or via `addon`) |
 
 `symbolgen symbologies` output and `symbolgen_list_symbologies()` return exactly this canonical set, in
 the same order as the table.
+
+Batch C encoder extras: `addon` appends an EAN-2/EAN-5 add-on to `ean13`, `ean8`, `upca` and
+`upce`; `truncated`, `macroSegmentIndex`, `macroFileId`, `macroLast` and `macroSegmentCount`
+control PDF417 compact symbols and Macro PDF417 segments; `structuredAppend`
+(`{ "index", "total", "parity" }`) adds the QR Structured Append header and `mode: "kanji"`
+selects QR Kanji (Shift JIS) encodation.
 
 ## Payload profiles and documents
 
@@ -102,10 +118,16 @@ that payload is displayed.
 | `mrz` | ICAO Doc 9303 Machine Readable Zone text (TD1, TD2, TD3, MRVA, MRVB) and MRZ document datasets | printed OCR-B document band; `pdf417`, `azteccode`, `qrcode`, `datamatrix` when carrying the text in a symbol | [payload-profiles.md#mrz](payload-profiles.md#mrz) |
 | `taxstamp` | Synthetic excise tax-stamp payloads (TS1, GS1, GS1 Digital Link, EU 2018/574 unit/aggregated, raw) | `datamatrix`, `qrcode`, `dotcode`, `code128`, `gs1datamatrix` | [payload-profiles.md#taxstamp](payload-profiles.md#taxstamp) |
 | `vcard` | vCard 2.1 / 3.0 / 4.0 contact payloads | `qrcode` | [payload-profiles.md#vcard](payload-profiles.md#vcard) |
+| `ndef` | NFC Forum NDEF messages (URI, Text, MIME, Smart Poster, AAR, external, raw) encoded as Base64 (default) or hex text | `qrcode`, `datamatrix`, `azteccode` | [payload-profiles.md#ndef](payload-profiles.md#ndef) |
+| `hibcc` | HIBCC primary data string `+LIC+PCN+check` with mod-43 check character | `code128`, `code39` | [payload-profiles.md#hibcc](payload-profiles.md#hibcc) |
+| `isbt128` | ISBT 128-style donation / product / expiry / collection / ABO data content with `\|NNN` mod-1023 check | `code128`, `datamatrix` | [payload-profiles.md#isbt128](payload-profiles.md#isbt128) |
+| `uic9183` | UIC 918.3 / TAP TSI rail ticket records (`U_HEAD`, `U_TLAY` RCT2 layout, extra records) with optional detached ECDSA P-256 signature | `azteccode`, `pdf417`, `qrcode`, `datamatrix` | [payload-profiles.md#uic9183](payload-profiles.md#uic9183) |
 
 Use `listProfiles()` (`payload_profiles` in WASM, `symbolgen_payload_profiles` in C,
 `symbolgen profiles` in the CLI) to discover these identifiers at runtime. `gs1dl` is accepted
 by `build_payload` as a convenience alias that builds a GS1 Digital Link URI.
+`parse_payload("auto", raw)` sniffs NDEF (Base64), HIBCC, ISBT 128 and UIC 918.3 payloads in
+addition to the original profiles.
 
 ### How to generate MRZ
 
@@ -181,5 +203,11 @@ OCR-B, pass the returned string to any 2D symbology, for example
 - **SVG, PNG, RGBA and core module matrices** for every symbology: see
   [rust.md](rust.md), [c-abi.md](c-abi.md), [cli.md](cli.md) and the platform guides under
   `docs/platforms/`.
+- **Document templates and vector PDF export** (labels, cards, boarding passes, MRZ pages,
+  tax-stamp labels, logo budget checks): see [templates.md](templates.md).
+- **Non-barcode marks** (MICR, OMR, calibration charts, quality cards, receipts, stamps,
+  signatures, microtext): see [marks.md](marks.md).
+- **Art QR rendering** with scannability reports: see [templates.md](templates.md) and the
+  `render_art_qr*` helpers documented in [rust.md](rust.md) and [web.md](../platforms/web.md).
 - **Reproducible synthetic datasets** (`barcode-benchmark/1.0`, `mrz-benchmark/1.0`, tax-stamp
   scene renders): see [synth.md](synth.md).

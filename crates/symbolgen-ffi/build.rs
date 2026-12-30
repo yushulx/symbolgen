@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 /// Canonical symbology identifiers exposed as `SYMBOLGEN_SYMBOLOGY_*` macros.
-const SYMBOLOGY_IDS: [&str; 50] = [
+const SYMBOLOGY_IDS: [&str; 60] = [
     "qrcode",
     "gs1qrcode",
     "gs1dlqrcode",
@@ -52,6 +52,16 @@ const SYMBOLOGY_IDS: [&str; 50] = [
     "kix",
     "auspost",
     "patch",
+    "rmqr",
+    "hanxin",
+    "gridmatrix",
+    "mailmark",
+    "japanpost",
+    "fim",
+    "telepen",
+    "pharmacode2",
+    "ean2",
+    "ean5",
 ];
 
 fn macro_name(id: &str) -> String {

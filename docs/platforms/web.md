@@ -18,12 +18,12 @@ Archive layout:
 | --- | --- |
 | `symbolgen.mjs` | **Recommended** high-level ESM API (`SymbolGen` class, promise-based init). |
 | `symbolgen.js` | `wasm-bindgen --target web` ES module glue (default export `init`, named exports below). |
-| `symbolgen_bg.wasm` | Base WebAssembly binary, about 1.60 MB raw / 580 KB gzip. |
+| `symbolgen_bg.wasm` | Base WebAssembly binary, about 1.49 MB raw / 606 KB gzip. |
 | `symbolgen.d.ts`, `symbolgen_bg.wasm.d.ts` | TypeScript declarations. |
 | `symbolgen-global.js` | Classic-script API exposing the synchronous global `SymbolGen` object. |
 | `symbolgen_glue.js` | `wasm-bindgen --target no-modules` glue loaded by `symbolgen-global.js`. |
 | `symbolgen-synth-global.js` | Classic-script dataset engine API (`window.SymbolGenSynth`, asynchronous, loaded on demand). |
-| `symbolgen_synth_bg.wasm` | Dedicated synth WebAssembly binary, about 1.45 MB raw / 547 KB gzip. |
+| `symbolgen_synth_bg.wasm` | Dedicated synth WebAssembly binary, about 1.21 MB raw / 514 KB gzip. |
 | `symbolgen_synth_glue.js`, `symbolgen_synth.d.ts`, `symbolgen_synth_bg.wasm.d.ts` | Glue and TypeScript declarations for the synth module. |
 
 The engine is single-threaded; no `SharedArrayBuffer`, COOP or COEP headers are required. For
@@ -63,6 +63,14 @@ Works directly with `<script type="module">` and without a bundler:
   const hri = sg.buildPayload('gs1', { gtin: '0950600013435', lot: 'L2601A' });
   const parsed = sg.parsePayload('auto', hri);
   console.log(sg.version, sg.listSymbologies().length, report.ok, parsed);
+
+  // Document templates, non-barcode marks and art QR.
+  const label = sg.renderTemplate('gs1_shipping_label', { fields: { sscc: '109506000000000017' } });
+  console.log(label.widthMm, label.pdf.length, label.png.length);
+  const sheet = sg.renderMark('omr', { fields: { questions: 12 } });
+  console.log(sheet.meta.answers.length);
+  const art = sg.renderArtQr({ text: 'https://example.com', shape: 'rounded' });
+  console.log(art.report.scannable, art.report.contrastRatio);
 </script>
 ```
 
@@ -72,7 +80,12 @@ Works directly with `<script type="module">` and without a bundler:
 | --- | --- | --- |
 | `SymbolGen.init({ wasmUrl? })` | `Promise<SymbolGen>` | `wasmUrl` defaults to `new URL('symbolgen_bg.wasm', import.meta.url)`. |
 | `version` (property) | string | Library version. |
-| `listSymbologies()` | string array | The 50 supported symbology names. |
+| `listSymbologies()` | string array | The 60 supported symbology names. |
+| `templateCatalog()` | array | Document template metadata (`{ id, description }`). |
+| `markCatalog()` | array | Non-barcode mark metadata (`{ id, description }`). |
+| `renderTemplate(template, request)` | object | `{ ...templateMeta, png: Uint8Array, pdf: Uint8Array }`. |
+| `renderMark(kind, request)` | object | `{ ...markMeta, png: Uint8Array, pdf: Uint8Array }`. |
+| `renderArtQr(request)` | object | `{ ...artQrMeta, png: Uint8Array }` with the scannability report. |
 | `encode(request)` | `SymbolGenSymbol` | `request` carries `symbology`, `text` and options. |
 | `toPng(request)`, `toSvg(request)`, `toRgba(request)`, `matrix(request)` | `Uint8Array`, string, `{width,height,data}`, `{width,height,modules}` | One-shot encode and render. |
 | `payloadProfiles()` | array | Profile metadata. |
@@ -99,7 +112,7 @@ If you prefer the raw wasm-bindgen surface (typed in `symbolgen.d.ts`):
 ```js
 import init, {
   version, list_symbologies, encode_json, render_png, render_svg, render_rgba,
-  module_matrix, payload_validate
+  module_matrix, payload_validate, template_png, mark_png, art_qr_meta
 } from './symbolgen.js';
 
 await init({ module_or_path: './symbolgen_bg.wasm' });
@@ -121,6 +134,16 @@ const svg = render_svg(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scal
 | `payload_apply_fix(fields_json, fix_json)` | strings | JSON string |
 | `payload_expected(profile, fields_json)` | strings | JSON string |
 | `payload_profiles()` | — | JSON string |
+| `template_catalog()` | — | JSON string |
+| `template_png(template, request_json)` | strings | `Uint8Array` |
+| `template_pdf(template, request_json)` | strings | `Uint8Array` |
+| `template_meta(template, request_json)` | strings | JSON string |
+| `mark_catalog()` | — | JSON string |
+| `mark_png(kind, request_json)` | strings | `Uint8Array` |
+| `mark_pdf(kind, request_json)` | strings | `Uint8Array` |
+| `mark_meta(kind, request_json)` | strings | JSON string |
+| `art_qr_png(request_json)` | JSON string | `Uint8Array` |
+| `art_qr_meta(request_json)` | JSON string | JSON string |
 
 ### Classic-script global API (`symbolgen-global.js`)
 
@@ -155,9 +178,10 @@ as the script; query string parameters such as `?v=0.2.1` are forwarded to both 
 | `toRgba(request)` | Synchronous. Returns `{ width, height, data: Uint8Array }` (RGBA8). |
 | `structure(request)` | Synchronous. Returns the structure-annotated `Symbol` object. |
 | `matrix(request)` | Synchronous. Returns `{ width, height, modules: Uint8Array }`. |
-| `listSymbologies()` | Array of the 50 supported symbology names. |
+| `listSymbologies()` | Array of the 60 supported symbology names. |
 | `version` (property) | Library version string. |
 | `payloadProfiles()`, `validatePayload(profile, fields)`, `buildPayload(profile, fields)`, `parsePayload(profile, raw)`, `applyFix(fields, fix)`, `expectedFields(profile, fields)` | Payload profile helpers matching the ESM wrapper. |
+| `templateCatalog()`, `markCatalog()`, `renderTemplate(template, request)`, `renderMark(kind, request)`, `renderArtQr(request)` | Template/mark/art QR helpers matching the ESM wrapper (`renderTemplate`/`renderMark` return `{ ...meta, png, pdf }`). |
 
 Requests use the same flat object as every other SymbolGen binding: `symbology`, `text` and
 option keys (`scale`, `height`, `ecLevel`, `includetext`, `paddingwidth`, `backgroundcolor`, ...).
@@ -187,13 +211,13 @@ See the [C ABI reference](../api/c-abi.md#request-json) for the full option list
 ## Build from source
 
 ```bash
-cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --release
+cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --profile wasm
 
 wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen \
-  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+  target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
 
 wasm-bindgen --target no-modules --out-dir /tmp/nm --out-name symbolgen \
-  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+  target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
 cp /tmp/nm/symbolgen.js sdks/web/symbolgen_glue.js
 ```
 

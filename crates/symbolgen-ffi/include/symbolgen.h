@@ -111,6 +111,60 @@ char *symbolgen_payload_expected(const char *profile, const char *fields_json);
 char *symbolgen_payload_profiles(void);
 
 /**
+ * Returns the template catalog (ids and descriptions) as JSON.
+ */
+char *symbolgen_template_catalog(void);
+
+/**
+ * Renders a document template to PNG bytes.
+ */
+int32_t symbolgen_template_png(const char *template_,
+                               const char *req_json,
+                               struct SymbolGenBuffer *out);
+
+/**
+ * Renders a document template to a vector PDF document.
+ */
+int32_t symbolgen_template_pdf(const char *template_,
+                               const char *req_json,
+                               struct SymbolGenBuffer *out);
+
+/**
+ * Renders a document template and returns geometry plus metadata as JSON.
+ */
+char *symbolgen_template_meta(const char *template_, const char *req_json);
+
+/**
+ * Returns the non-barcode mark catalog (ids and descriptions) as JSON.
+ */
+char *symbolgen_mark_catalog(void);
+
+/**
+ * Renders a non-barcode mark to PNG bytes.
+ */
+int32_t symbolgen_mark_png(const char *kind, const char *req_json, struct SymbolGenBuffer *out);
+
+/**
+ * Renders a non-barcode mark to a vector PDF document.
+ */
+int32_t symbolgen_mark_pdf(const char *kind, const char *req_json, struct SymbolGenBuffer *out);
+
+/**
+ * Renders a non-barcode mark and returns geometry plus metadata as JSON.
+ */
+char *symbolgen_mark_meta(const char *kind, const char *req_json);
+
+/**
+ * Renders a stylised QR code to PNG bytes.
+ */
+int32_t symbolgen_art_qr_png(const char *req_json, struct SymbolGenBuffer *out);
+
+/**
+ * Renders a stylised QR code and returns geometry plus the scannability report as JSON.
+ */
+char *symbolgen_art_qr_meta(const char *req_json);
+
+/**
  * Returns the synth bindings version string.
  */
 char *symbolgen_synth_version(void);
@@ -295,5 +349,15 @@ char *symbolgen_synth_taxstamp_render(const char *request_json,
 #define SYMBOLGEN_SYMBOLOGY_KIX "kix"
 #define SYMBOLGEN_SYMBOLOGY_AUSPOST "auspost"
 #define SYMBOLGEN_SYMBOLOGY_PATCH "patch"
-#define SYMBOLGEN_SYMBOLOGY_COUNT 50
+#define SYMBOLGEN_SYMBOLOGY_RMQR "rmqr"
+#define SYMBOLGEN_SYMBOLOGY_HANXIN "hanxin"
+#define SYMBOLGEN_SYMBOLOGY_GRIDMATRIX "gridmatrix"
+#define SYMBOLGEN_SYMBOLOGY_MAILMARK "mailmark"
+#define SYMBOLGEN_SYMBOLOGY_JAPANPOST "japanpost"
+#define SYMBOLGEN_SYMBOLOGY_FIM "fim"
+#define SYMBOLGEN_SYMBOLOGY_TELEPEN "telepen"
+#define SYMBOLGEN_SYMBOLOGY_PHARMACODE2 "pharmacode2"
+#define SYMBOLGEN_SYMBOLOGY_EAN2 "ean2"
+#define SYMBOLGEN_SYMBOLOGY_EAN5 "ean5"
+#define SYMBOLGEN_SYMBOLOGY_COUNT 60
 #endif  /* SYMBOLGEN_H */

@@ -29,8 +29,11 @@ try {
   assert(/^\d+\.\d+\.\d+/.test(version), `unexpected version ${version}`);
 
   const symbologies = JSON.parse(wasm.list_symbologies());
-  assert(Array.isArray(symbologies) && symbologies.length === 50, 'expected 50 symbologies');
+  assert(Array.isArray(symbologies) && symbologies.length === 60, 'expected 60 symbologies');
   assert(symbologies.includes('patch') && symbologies.includes('qrcode'), 'missing patch/qrcode');
+  for (const name of ['rmqr', 'hanxin', 'gridmatrix', 'mailmark', 'japanpost', 'fim', 'telepen', 'pharmacode2', 'ean2', 'ean5']) {
+    assert(symbologies.includes(name), `missing ${name}`);
+  }
 
   const request = JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scale: 6, ecLevel: 'H' });
   const structure = JSON.parse(wasm.encode_json(request));
@@ -65,10 +68,36 @@ try {
   );
   assert(report.ok === false && report.issues[0].fix.action === 'setVin', 'payload_validate fix mismatch');
 
-  assert(JSON.parse(wasm.payload_profiles()).length === 8, 'expected 8 payload profiles');
+  assert(JSON.parse(wasm.payload_profiles()).length === 12, 'expected 12 payload profiles');
+
+  const templates = JSON.parse(wasm.template_catalog());
+  assert(Array.isArray(templates) && templates.length === 12, 'expected 12 templates');
+  const templateReq = JSON.stringify({ fields: { symbology: 'qrcode', text: 'HELLO' } });
+  const templatePng = wasm.template_png('bare_symbol', templateReq);
+  assert(templatePng instanceof Uint8Array && templatePng[0] === 0x89, 'template_png failed');
+  const templatePdf = wasm.template_pdf('bare_symbol', templateReq);
+  assert(templatePdf.length > 100 && templatePdf[0] === 0x25 && templatePdf[1] === 0x50, 'template_pdf failed');
+  const templateMeta = JSON.parse(wasm.template_meta('bare_symbol', templateReq));
+  assert(templateMeta.template === 'bare_symbol' && templateMeta.width > 50, 'template_meta failed');
+
+  const marks = JSON.parse(wasm.mark_catalog());
+  assert(Array.isArray(marks) && marks.length === 14, 'expected 14 marks');
+  const markPng = wasm.mark_png('micr', '{}');
+  assert(markPng instanceof Uint8Array && markPng[0] === 0x89, 'mark_png failed');
+  const markPdf = wasm.mark_pdf('micr', '{}');
+  assert(markPdf.length > 100 && markPdf[0] === 0x25 && markPdf[1] === 0x50, 'mark_pdf failed');
+  const markMeta = JSON.parse(wasm.mark_meta('micr', '{}'));
+  assert(markMeta.kind === 'micr' && markMeta.meta.routingValid === true, 'mark_meta failed');
+
+  const artReq = JSON.stringify({ text: 'https://example.com/art', moduleSize: 6 });
+  const artPng = wasm.art_qr_png(artReq);
+  assert(artPng instanceof Uint8Array && artPng[0] === 0x89, 'art_qr_png failed');
+  const artMeta = JSON.parse(wasm.art_qr_meta(artReq));
+  assert(artMeta.report.scannable === true && artMeta.ecLevel === 'H', 'art_qr_meta failed');
 
   console.log(
-    `WASM smoke OK: version ${version}, ${symbologies.length} symbologies, PNG ${png.length} bytes, ` +
+    `WASM smoke OK: version ${version}, ${symbologies.length} symbologies, ` +
+      `${templates.length} templates, ${marks.length} marks, PNG ${png.length} bytes, ` +
       `RGBA ${rgba.width}x${rgba.height}`,
   );
 } finally {

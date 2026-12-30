@@ -4,8 +4,10 @@
 
 SymbolGen is a pure-Rust, cross-platform generator for machine-readable marks and structured
 payloads. It encodes barcodes (1D, stacked and 2D), builds and validates structured payloads
-(GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard), renders symbols to RGBA, PNG, SVG and
-raw module matrices, and synthesizes reproducible degraded test datasets with benchmark
+(GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard, NDEF, HIBCC, ISBT 128, UIC 918.3), renders
+symbols to RGBA, PNG, SVG and raw module matrices, lays out 12 document/label templates and 14
+non-barcode marks (MICR, OMR, calibration cards, receipts, stamps) with vector PDF export and
+Art QR scannability reports, and synthesizes reproducible degraded test datasets with benchmark
 ground truth.
 
 The workspace builds for Windows, Linux, macOS, Android, iOS and WebAssembly
@@ -29,7 +31,8 @@ for every `vX.Y.Z` tag. The links below always resolve to the newest release:
 Documentation: [docs/README.md](docs/README.md) ·
 [Supported symbols & constants](docs/api/symbologies.md) · [C ABI](docs/api/c-abi.md) ·
 [Rust API](docs/api/rust.md) · [CLI](docs/api/cli.md) ·
-[Payload profiles](docs/api/payload-profiles.md) · [Synthetic datasets](docs/api/synth.md) ·
+[Payload profiles](docs/api/payload-profiles.md) · [Templates & PDF](docs/api/templates.md) ·
+[Marks](docs/api/marks.md) · [Synthetic datasets](docs/api/synth.md) ·
 [Architecture](docs/ARCHITECTURE.md).
 
 ## Workspace layout
@@ -37,34 +40,37 @@ Documentation: [docs/README.md](docs/README.md) ·
 | Crate | Purpose |
 | --- | --- |
 | `symbolgen-core` | Symbology encoders and the structure-annotated `Symbol` IR |
-| `symbolgen-render` | RGBA/PNG/SVG renderers, built-in bitmap HRI font, rotation and colours |
-| `symbolgen-payload` | Structured payload profiles: GS1, AAMVA, BCBP, EMV MPM, VIN, MRZ, Tax Stamp, vCard |
+| `symbolgen-render` | RGBA/PNG/SVG/PDF renderers, 12 document templates, 14 non-barcode marks, Art QR, MRZ layout, logo budget, built-in bitmap font |
+| `symbolgen-payload` | Structured payload profiles: GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard, NDEF, HIBCC, ISBT 128, UIC 918.3 |
 | `symbolgen-synth` | Deterministic scene synthesis, degradations and benchmark datasets (`barcode-benchmark/1.0`, `mrz-benchmark/1.0`, tax-stamp scenes) |
 | `symbolgen` | Facade tying core, render and payload together; `synth` feature re-exports `symbolgen-synth` |
 | `symbolgen-ffi` | Stable C ABI (`symbolgen.h` with `SYMBOLGEN_SYMBOLOGY_*` constants), cdylib/staticlib |
 | `symbolgen-wasm` | `wasm-bindgen` bindings (`=0.2.130`) and the browser API in `sdks/web` |
 | `symbolgen-synth-wasm` | Dedicated WebAssembly bindings for the synthetic dataset engine |
-| `symbolgen-cli` | Command line tool (`encode`, `payload`, `dataset`, `symbologies`, `profiles`) |
+| `symbolgen-cli` | Command line tool (`encode`, `payload`, `dataset`, `template`, `mark`, `art-qr`, `symbologies`, `profiles`, `templates`, `marks`) |
 
 ## Supported symbologies
 
-**Retail / logistics 1D**: EAN-13, EAN-8, UPC-A, UPC-E, Code 128 (auto A/B/C), Code 39,
-Code 93, Codabar, Interleaved 2 of 5, ITF-14, MSI, Pharmacode, Code 11, Industrial 2 of 5,
-Matrix 2 of 5, Code 32, GS1-128, GS1-128 Composite (CC-A, CC-B, CC-C).
+**Retail / logistics 1D**: EAN-13, EAN-8, UPC-A, UPC-E (with EAN-2/EAN-5 supplemental add-ons),
+Code 128 (auto A/B/C), Code 39, Code 93, Codabar, Interleaved 2 of 5, ITF-14, MSI, Pharmacode,
+Pharmacode Two-Track, Code 11, Industrial 2 of 5, Matrix 2 of 5, Code 32, Telepen, GS1-128,
+GS1-128 Composite (CC-A, CC-B, CC-C).
 
 **Document scanning**: TWAIN / Kodak PATCH Code (Patch 1, 2, 3, 4, 6 and T).
 
-**Stacked / matrix 2D**: QR Code, Micro QR Code (M1-M4), GS1 QR Code, GS1 Digital Link QR,
-Data Matrix ECC200 (square and rectangular/DMRE), GS1 Data Matrix, GS1 Digital Link Data Matrix,
-PDF417, MicroPDF417, Aztec Code (full, compact, rune), MaxiCode, DotCode, GS1 DotCode.
+**Stacked / matrix 2D**: QR Code (Kanji mode and Structured Append), Micro QR Code (M1-M4),
+GS1 QR Code, GS1 Digital Link QR, rMQR (ISO/IEC 23941), Data Matrix ECC200 (square and
+rectangular/DMRE), GS1 Data Matrix, GS1 Digital Link Data Matrix, Han Xin Code, Grid Matrix,
+PDF417 (including compact/truncated and Macro PDF417), MicroPDF417, Aztec Code (full, compact,
+rune), MaxiCode, DotCode, GS1 DotCode, Royal Mail Mailmark 2D.
 
 **Postal 4-state / customer codes**: Royal Mail RM4SCC, KIX, USPS POSTNET, PLANET, Intelligent
-Mail (OneCode), Australia Post 4-State.
+Mail (OneCode), Australia Post 4-State, Japan Post 4-state (Kasutama), USPS FIM A-E.
 
 All matrix encoders implement Reed-Solomon error correction, placement and masking in Rust and are
 verified against golden module matrices.
 
-The exact identifiers for all 50 symbologies (canonical JSON/CLI names, Rust `SymbologyId`
+The exact identifiers for all 60 symbologies (canonical JSON/CLI names, Rust `SymbologyId`
 variants and `SYMBOLGEN_SYMBOLOGY_*` C macros) are listed in
 [docs/api/symbologies.md](docs/api/symbologies.md). MRZ is a structured payload profile rather than
 a symbology: `build_payload("mrz", fields)` (Rust), `payload_build` (WASM), `symbolgen payload
@@ -117,11 +123,39 @@ Flat JSON requests are accepted by the facade, CLI, C ABI and WASM layers. A req
 { "symbology": "qrcode", "text": "HELLO", "scale": 8, "paddingwidth": 4 }
 ```
 
+## Templates, marks and PDF
+
+`symbolgen-render` adds document layout on top of the encoders:
+
+```rust
+use symbolgen_render::templates::render_template;
+
+let label = render_template("gs1_shipping_label", &serde_json::json!({
+    "fields": { "sscc": "109506000000000017", "widthMm": 100, "heightMm": 150 }
+}))?;
+std::fs::write("label.png", label.png()?)?;   // RGBA raster page
+std::fs::write("label.pdf", &label.pdf)?;    // vector PDF 1.4
+```
+
+- 12 templates: `bare_symbol`, `product_label`, `gs1_shipping_label`, `gs1_sunrise_2027`,
+  `gs1_udi_label`, `aamva_card`, `boarding_pass_paper`, `boarding_pass_wallet`,
+  `mrz_passport_page`, `mrz_id_card`, `mrz_visa`, `tax_stamp_scene_label` — see
+  [docs/api/templates.md](docs/api/templates.md).
+- 14 non-barcode marks: `micr`, `omr`, `checkerboard`, `dots`, `charuco`, `sfr`, `grayscale`,
+  `distortion_grid`, `quality_card`, `receipt`, `text_block`, `stamp`, `signature`, `microtext` —
+  see [docs/api/marks.md](docs/api/marks.md).
+- Art QR rendering with shape/gradient/colour styling, logo budget validation and scannability
+  reports (`symbolgen_render::art_qr`, `symbolgen::art_qr_png`, `symbolgen::art_qr_meta`).
+- Logo budget checks against QR/Data Matrix error correction (`symbolgen_render::logo`) and MRZ
+  ICAO 9303 layout helpers (`symbolgen_render::mrz_layout`).
+
 ## WebAssembly and JavaScript API
 
 `crates/symbolgen-wasm` exports `encode_json`, `render_png`, `render_svg`, `render_rgba`,
-`module_matrix` and the payload functions (`payload_validate`, `payload_build`, `payload_parse`,
-`payload_apply_fix`, `payload_expected`, `payload_profiles`).
+`module_matrix`, the payload functions (`payload_validate`, `payload_build`, `payload_parse`,
+`payload_apply_fix`, `payload_expected`, `payload_profiles`) and the batch B/C surfaces
+(`template_catalog`, `template_png`, `template_pdf`, `template_meta`, `mark_catalog`, `mark_png`,
+`mark_pdf`, `mark_meta`, `art_qr_png`, `art_qr_meta`).
 
 The JavaScript API recommended for new code is the native ESM wrapper in `sdks/web/`:
 
@@ -136,7 +170,8 @@ const svg = sg.toSvg({ symbology: 'gs1-128', text: '(01)09501101530003(10)L0001'
 `sdks/web/` contains:
 
 - `symbolgen.mjs`: **recommended** high-level ESM API (`SymbolGen.init()`, `sg.encode(...)`,
-  `sg.toPng(...)`, `sg.toSvg(...)`, `sg.toRgba(...)`, `sg.matrix(...)`, payload helpers).
+  `sg.toPng(...)`, `sg.toSvg(...)`, `sg.toRgba(...)`, `sg.matrix(...)`, payload helpers,
+  `sg.renderTemplate(...)`, `sg.renderMark(...)`, `sg.renderArtQr(...)`).
 - `symbolgen.js` + `symbolgen_bg.wasm` (+ `.d.ts` files): `wasm-bindgen --target web` ES module build
   with the low-level exports.
 - `symbolgen-global.js` + `symbolgen_glue.js`: classic-script API exposing the synchronous global
@@ -151,17 +186,17 @@ See [docs/platforms/web.md](docs/platforms/web.md) for the full API, hosting and
 Build and regenerate the browser bundle:
 
 ```bash
-cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --release
+cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --profile wasm
 wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen \
-  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+  target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
 wasm-bindgen --target no-modules --out-dir /tmp/nm --out-name symbolgen \
-  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+  target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
 cp /tmp/nm/symbolgen.js sdks/web/symbolgen_glue.js
 
 # Dedicated synth module (dataset sessions, MRZ datasets, tax-stamp scenes)
-cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --release
+cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --profile wasm
 wasm-bindgen --target no-modules --out-dir /tmp/nm-synth --out-name symbolgen_synth \
-  target/wasm32-unknown-unknown/release/symbolgen_synth_wasm.wasm
+  target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
 cp /tmp/nm-synth/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
 cp /tmp/nm-synth/symbolgen_synth_bg.wasm sdks/web/symbolgen_synth_bg.wasm
 ```
@@ -184,8 +219,10 @@ Profiles: `gs1` (element strings, AI validation, check digits, Digital Link conv
 (v8/v9/v10, 71 jurisdictions), `bcbp` (IATA BCBP encode/decode plus ECDSA P-256 signing and
 verification), `emv` (EMVCo MPM TLV + CRC-16/CCITT-FALSE), `vin` (ISO 3779 / FMVSS 115 check digit
 and analysis), `mrz` (TD1/TD2/TD3/MRVA/MRVB with check digits, composite digits, transliteration
-and error injection), `taxstamp` (TS1, GS1, GS1 Digital Link, EU unit/aggregated, raw), and `vcard`
-(2.1/3.0/4.0 with escaping, folding and parsing).
+and error injection), `taxstamp` (TS1, GS1, GS1 Digital Link, EU unit/aggregated, raw), `vcard`
+(2.1/3.0/4.0 with escaping, folding and parsing), `ndef` (NFC NDEF messages), `hibcc`,
+`isbt128` and `uic9183` (UIC 918.3 rail tickets). GS1 Digital Link parsing additionally
+decomposes qualifiers, query elements and non-GS1 attributes.
 
 ```rust
 use symbolgen::payload::build_payload;
@@ -238,6 +275,9 @@ cargo run -p symbolgen-cli -- encode -s code128 -t ABC123 --options '{"height":1
 cargo run -p symbolgen-cli -- payload build -p vin --fields '{"wmi":"1HG","vds":"CM826","year":"2003","plant":"A","serial":"004352"}'
 cargo run -p symbolgen-cli -- payload validate -p gs1 --fields '{"gtin":"09506000134352","lot":"L2601A"}'
 cargo run -p symbolgen-cli -- dataset barcode --seed monday --samples 4 --preset mixed --zip barcode-stress.zip
+cargo run -p symbolgen-cli -- template gs1_shipping_label --request '{"fields":{"sscc":"109506000000000017"}}' -f pdf -o label.pdf
+cargo run -p symbolgen-cli -- mark omr --request '{"fields":{"questions":20}}' -f png -o omr.png
+cargo run -p symbolgen-cli -- art-qr --request '{"text":"https://example.com"}' -f png -o art.png
 ```
 
 ## C ABI
@@ -256,8 +296,10 @@ cargo test --workspace
 
 Golden fixtures compare encoders pixel-for-pixel against reference module matrices for Data Matrix,
 Data Matrix rectangular, Aztec, Micro QR, MicroPDF417, GS1-128 Composite, DotCode, MaxiCode,
-DataBar and extra 1D symbologies. Payload profiles have unit and round-trip tests, and
-`symbolgen-synth` has determinism and schema tests for barcode, MRZ and tax-stamp scenes.
+DataBar and extra 1D symbologies, plus rMQR, Han Xin, Grid Matrix, Mailmark, PDF417
+truncated/macro and QR Kanji/Structured Append vectors. Payload profiles have unit and
+round-trip tests, templates/marks/art QR have render and metadata tests, and `symbolgen-synth`
+has determinism and schema tests for barcode, MRZ and tax-stamp scenes.
 
 ## Licence and acknowledgements
 

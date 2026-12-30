@@ -37,6 +37,7 @@ pub enum QrMode {
     Numeric,
     Alphanumeric,
     Byte,
+    Kanji,
 }
 
 impl QrMode {
@@ -45,6 +46,7 @@ impl QrMode {
             Self::Numeric => 1,
             Self::Alphanumeric => 2,
             Self::Byte => 4,
+            Self::Kanji => 8,
         }
     }
 
@@ -60,6 +62,7 @@ impl QrMode {
             Self::Numeric => [10, 12, 14][band],
             Self::Alphanumeric => [9, 11, 13][band],
             Self::Byte => [8, 16, 16][band],
+            Self::Kanji => [8, 10, 12][band],
         }
     }
 
@@ -68,6 +71,7 @@ impl QrMode {
             Self::Numeric => "numeric",
             Self::Alphanumeric => "alphanumeric",
             Self::Byte => "byte",
+            Self::Kanji => "kanji",
         }
     }
 }
@@ -78,7 +82,26 @@ enum QrPart {
     Fnc1First,
     Fnc1Second,
     Eci(u32),
+    StructuredAppend { index: u8, total: u8, parity: u8 },
     Data { mode: QrMode, text: String },
+}
+
+fn kanji_shift_jis_value(ch: char) -> Option<u16> {
+    let (code, len) = crate::cjk::unicode_to_sjis(ch as u32)?;
+    if len != 2 {
+        return None;
+    }
+    let code = code as u16;
+    let adjusted = if (0x8140..=0x9FFC).contains(&code) {
+        code - 0x8140
+    } else if (0xE040..=0xEBBF).contains(&code) {
+        code - 0xC140
+    } else {
+        return None;
+    };
+    let high = u16::from((adjusted >> 8) as u8);
+    let low = u16::from((adjusted & 0xFF) as u8);
+    Some(high * 0xC0 + low)
 }
 
 /// Rich QR encoding result exposing every internal structure map used by visualizers.
@@ -190,6 +213,12 @@ fn segment_payload_bits(mode: QrMode, text: &str, gs1_alpha: bool) -> Vec<u8> {
                 push_bits(&mut bits, u32::from(b), 8);
             }
         }
+        QrMode::Kanji => {
+            for ch in text.chars() {
+                let v = kanji_shift_jis_value(ch).unwrap_or(0);
+                push_bits(&mut bits, u32::from(v), 13);
+            }
+        }
     }
     bits
 }
@@ -197,6 +226,7 @@ fn segment_payload_bits(mode: QrMode, text: &str, gs1_alpha: bool) -> Vec<u8> {
 fn part_bit_count(part: &QrPart, version: u32, gs1: bool) -> usize {
     match part {
         QrPart::Fnc1First | QrPart::Fnc1Second => 4,
+        QrPart::StructuredAppend { .. } => 20,
         QrPart::Eci(v) => {
             4 + if *v < 128 {
                 8
@@ -330,6 +360,16 @@ fn build_data_codewords(
         match part {
             QrPart::Fnc1First => push_bits(&mut bits, 0x5, 4), // 0101
             QrPart::Fnc1Second => push_bits(&mut bits, 0x9, 4), // 1001
+            QrPart::StructuredAppend {
+                index,
+                total,
+                parity,
+            } => {
+                push_bits(&mut bits, 0x3, 4); // 0011 Structured Append mode indicator
+                let seq = (u32::from(*index) << 4) | u32::from((*total).saturating_sub(1));
+                push_bits(&mut bits, seq, 8);
+                push_bits(&mut bits, u32::from(*parity), 8);
+            }
             QrPart::Eci(v) => {
                 push_bits(&mut bits, 0x7, 4);
                 if *v < 128 {
@@ -626,6 +666,14 @@ pub fn encode_qr_rich(
         }
     };
 
+    if gs1 && opts.structured_append.is_some() {
+        return Err(EncodeError::param(
+            "structuredAppend",
+            "",
+            "QR Structured Append cannot be combined with GS1/FNC1 mode",
+        ));
+    }
+
     // Build high-level parts.
     let mut parts: Vec<QrPart> = Vec::new();
     let mode_name;
@@ -704,11 +752,22 @@ pub fn encode_qr_rich(
                     QrMode::Alphanumeric
                 }
                 "byte" => QrMode::Byte,
+                "kanji" => {
+                    if let Some(bad) = text.chars().find(|c| kanji_shift_jis_value(*c).is_none()) {
+                        return Err(EncodeError::character(
+                            "qrcode",
+                            bad,
+                            text.chars().position(|c| c == bad).unwrap_or(0),
+                            "kanji mode accepts Shift JIS double-byte characters only (no ASCII or unmappable code points)",
+                        ));
+                    }
+                    QrMode::Kanji
+                }
                 other => {
                     return Err(EncodeError::param(
                         "mode",
                         other.to_string(),
-                        "QR mode must be auto, numeric, alphanumeric or byte",
+                        "QR mode must be auto, numeric, alphanumeric, byte or kanji",
                     ))
                 }
             };
@@ -717,6 +776,37 @@ pub fn encode_qr_rich(
                 mode,
                 text: text.to_string(),
             });
+        }
+        if let Some(sa) = &opts.structured_append {
+            if mode_name == "fnc1" {
+                return Err(EncodeError::param(
+                    "structuredAppend",
+                    "",
+                    "QR Structured Append cannot be combined with GS1/FNC1 mode",
+                ));
+            }
+            if !(2..=16).contains(&sa.total) {
+                return Err(EncodeError::param(
+                    "structuredAppend.total",
+                    sa.total.to_string(),
+                    "Structured Append total must be 2..=16",
+                ));
+            }
+            if sa.index >= sa.total {
+                return Err(EncodeError::param(
+                    "structuredAppend.index",
+                    sa.index.to_string(),
+                    "Structured Append index must be 0..total-1",
+                ));
+            }
+            parts.insert(
+                0,
+                QrPart::StructuredAppend {
+                    index: sa.index,
+                    total: sa.total,
+                    parity: sa.parity,
+                },
+            );
         }
     }
 

@@ -4,6 +4,7 @@
 //! segment labels (finder patterns, guards, data and Reed-Solomon codewords). This design lets the
 //! same encoding core drive bitmap/SVG renderers, structure diagrams and error-correction labs.
 
+pub(crate) mod cjk;
 pub mod common;
 pub mod encoders;
 pub mod error;
@@ -13,8 +14,9 @@ pub(crate) mod tables;
 
 pub use error::{EncodeError, EncodeResult};
 pub use model::{
-    CodewordInfo, EcLevelInput, EncodeOptions, Geometry, RsBlockInfo, Segment, SegmentGroup,
-    SegmentRole, Symbol, SymbolMeta, SymbologyId,
+    structured_append_parity, CodewordInfo, EcLevelInput, EncodeOptions, Geometry, RsBlockInfo,
+    Segment, SegmentGroup, SegmentRole, StructuredAppend, Symbol, SymbolMeta, SymbologyId,
+    SYMBOLOGY_NAMES,
 };
 
 /// Encodes text in the requested symbology with default options.
@@ -56,9 +58,12 @@ pub fn encode_with_options(
         SymbologyId::DotCode | SymbologyId::Gs1DotCode => {
             encoders::dotcode::encode_dotcode_symbol(symbology, text, opts)
         }
-        SymbologyId::Ean13 | SymbologyId::Ean8 | SymbologyId::UpcA | SymbologyId::UpcE => {
-            linear::encode_ean_upc(symbology, text)
-        }
+        SymbologyId::Ean13
+        | SymbologyId::Ean8
+        | SymbologyId::UpcA
+        | SymbologyId::UpcE
+        | SymbologyId::Ean2
+        | SymbologyId::Ean5 => linear::encode_ean_upc(symbology, text, opts),
         SymbologyId::Code128
         | SymbologyId::Code128A
         | SymbologyId::Code128B
@@ -111,5 +116,13 @@ pub fn encode_with_options(
         }
         SymbologyId::OneCode => encoders::extra_1d::encode_onecode(text),
         SymbologyId::AusPost => encoders::extra_1d::encode_auspost(text, opts),
+        SymbologyId::Fim => encoders::longtail::encode_fim(text, opts),
+        SymbologyId::Telepen => encoders::longtail::encode_telepen(text, opts),
+        SymbologyId::PharmacodeTwoTrack => encoders::longtail::encode_pharmacode_two(text, opts),
+        SymbologyId::JapanPost => encoders::longtail::encode_japanpost(text, opts),
+        SymbologyId::Rmqr => encoders::rmqr::encode_rmqr(symbology, text, opts),
+        SymbologyId::HanXin => encoders::hanxin::encode_hanxin(text, opts),
+        SymbologyId::GridMatrix => encoders::gridmtx::encode_gridmtx(text, opts),
+        SymbologyId::Mailmark => encoders::mailmark::encode_mailmark(text, opts),
     }
 }

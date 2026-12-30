@@ -9,11 +9,13 @@ WebAssembly without C toolchain dependencies.
 | Document | What it covers |
 | --- | --- |
 | **Getting started** (this page) | SDK downloads, archive layout, checksum verification, quick start |
-| [Supported symbols and constants](api/symbologies.md) | All 50 symbology identifiers, Rust variants, C macros and the 8 payload/document profiles including MRZ |
+| [Supported symbols and constants](api/symbologies.md) | All 60 symbology identifiers, Rust variants, C macros and the 12 payload/document profiles including MRZ |
+| [Document templates and PDF export](api/templates.md) | 12 label/card/MRZ/tax-stamp templates, vector PDF 1.4 export, logo budget checks |
+| [Non-barcode marks](api/marks.md) | MICR, OMR, calibration charts, print-quality card, OCR receipt, stamp, signature, microtext |
 | [C ABI reference](api/c-abi.md) | Every exported C function, struct ownership, error handling, request JSON |
 | [Rust API reference](api/rust.md) | Facade functions, `EncodeOptions`, `RenderOptions`, `Symbol` IR, payload API, synth feature |
-| [CLI reference](api/cli.md) | `symbolgen encode`, `payload`, `dataset`, `symbologies`, `profiles` |
-| [Payload profiles](api/payload-profiles.md) | Field names, validation, fixes, parsing and expected output for all 8 profiles |
+| [CLI reference](api/cli.md) | `symbolgen encode`, `payload`, `dataset`, `template`, `mark`, `art-qr`, `symbologies`, `profiles`, `templates`, `marks` |
+| [Payload profiles](api/payload-profiles.md) | Field names, validation, fixes, parsing and expected output for all 12 profiles |
 | [Synthetic datasets](api/synth.md) | Barcode/MRZ benchmark datasets, tax-stamp scene rendering, WASM/CLI/Rust APIs |
 | [Architecture](ARCHITECTURE.md) | Data flow, encoder design, renderer, bindings |
 | [Windows guide](platforms/windows.md) | DLL / static library, C, C#, MSVC examples |

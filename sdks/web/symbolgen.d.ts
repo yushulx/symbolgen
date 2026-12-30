@@ -14,6 +14,16 @@ export class ModuleMatrix {
 }
 
 /**
+ * Renders a stylised QR code and returns geometry plus the scannability report as JSON.
+ */
+export function art_qr_meta(request_json: string): string;
+
+/**
+ * Renders a stylised QR code to PNG bytes.
+ */
+export function art_qr_png(request_json: string): Uint8Array;
+
+/**
  * Encodes a flat JSON request and returns the structure-annotated `Symbol` as JSON.
  */
 export function encode_json(request_json: string): string;
@@ -22,6 +32,26 @@ export function encode_json(request_json: string): string;
  * Returns the list of supported symbology names as a JSON array.
  */
 export function list_symbologies(): string;
+
+/**
+ * Lists non-barcode mark ids and descriptions as JSON.
+ */
+export function mark_catalog(): string;
+
+/**
+ * Renders a non-barcode mark and returns geometry plus metadata as JSON.
+ */
+export function mark_meta(kind: string, request_json: string): string;
+
+/**
+ * Renders a non-barcode mark to a vector PDF document.
+ */
+export function mark_pdf(kind: string, request_json: string): Uint8Array;
+
+/**
+ * Renders a non-barcode mark to PNG bytes.
+ */
+export function mark_png(kind: string, request_json: string): Uint8Array;
 
 /**
  * Encodes a flat JSON request and returns its core module matrix.
@@ -75,6 +105,26 @@ export function render_rgba(request_json: string): any;
 export function render_svg(request_json: string): string;
 
 /**
+ * Lists document template ids and descriptions as JSON.
+ */
+export function template_catalog(): string;
+
+/**
+ * Renders a document template and returns geometry plus metadata as JSON.
+ */
+export function template_meta(template: string, request_json: string): string;
+
+/**
+ * Renders a document template to a vector PDF document.
+ */
+export function template_pdf(template: string, request_json: string): Uint8Array;
+
+/**
+ * Renders a document template to PNG bytes.
+ */
+export function template_png(template: string, request_json: string): Uint8Array;
+
+/**
  * Library version string.
  */
 export function version(): string;
@@ -84,8 +134,14 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_modulematrix_free: (a: number, b: number) => void;
+    readonly art_qr_meta: (a: number, b: number, c: number) => void;
+    readonly art_qr_png: (a: number, b: number, c: number) => void;
     readonly encode_json: (a: number, b: number, c: number) => void;
     readonly list_symbologies: (a: number) => void;
+    readonly mark_catalog: (a: number) => void;
+    readonly mark_meta: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly mark_pdf: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly mark_png: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly module_matrix: (a: number, b: number, c: number) => void;
     readonly modulematrix_height: (a: number) => number;
     readonly modulematrix_modules: (a: number, b: number) => void;
@@ -99,6 +155,10 @@ export interface InitOutput {
     readonly render_png: (a: number, b: number, c: number) => void;
     readonly render_rgba: (a: number, b: number, c: number) => void;
     readonly render_svg: (a: number, b: number, c: number) => void;
+    readonly template_catalog: (a: number) => void;
+    readonly template_meta: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly template_pdf: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly template_png: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly version: (a: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;

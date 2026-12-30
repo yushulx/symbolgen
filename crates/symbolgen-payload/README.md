@@ -15,6 +15,10 @@ canonical building, parsing, automatic detection and ground-truth fields.
 | `mrz` | ICAO Doc 9303 TD1/TD2/TD3/MRVA/MRVB with full transliteration tables, pinyin and check digits |
 | `taxstamp` | Synthetic TS1, GS1, GS1 Digital Link, EU 2018/574 unit/aggregated, documented issuer layouts, detection, random data and expected fields |
 | `vcard` | vCard 2.1/3.0/4.0 building, folding/escaping and parsing |
+| `ndef` | NFC Forum NDEF messages (URI, Text, MIME, Smart Poster, AAR, external, raw) as Base64/hex |
+| `hibcc` | HIBCC primary data `+LIC+PCN+check` (mod-43) |
+| `isbt128` | ISBT 128-style donation/product data content with mod-1023 check value |
+| `uic9183` | UIC 918.3 / TAP TSI rail ticket records (`U_HEAD`, `U_TLAY`, extra records, detached ECDSA P-256) |
 
 ## Usage
 
@@ -32,7 +36,7 @@ let parsed = parse_payload("emv", &payload);
 ```
 
 Profile-specific modules (`symbolgen_payload::emv`, `aamva`, `bcbp`, `mrz`, `vin`, `mrz::transliterate`,
-`taxstamp`, `gs1`, `vcard`) expose lower-level helpers.
+`taxstamp`, `gs1`, `vcard`, `ndef`, `hibcc`, `isbt128`, `uic9183`) expose lower-level helpers.
 
 ## Documentation
 

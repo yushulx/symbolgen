@@ -52,58 +52,7 @@ fn last_error_string() -> Option<String> {
 }
 
 /// Canonical symbology names supported by this build.
-const SYMBOLOGY_IDS: [&str; 50] = [
-    "qrcode",
-    "gs1qrcode",
-    "gs1dlqrcode",
-    "microqrcode",
-    "datamatrix",
-    "gs1datamatrix",
-    "gs1dldatamatrix",
-    "datamatrixrectangular",
-    "pdf417",
-    "micropdf417",
-    "azteccode",
-    "maxicode",
-    "dotcode",
-    "gs1dotcode",
-    "ean13",
-    "ean8",
-    "upca",
-    "upce",
-    "code128",
-    "code128a",
-    "code128b",
-    "code128c",
-    "gs1-128",
-    "gs1-128composite",
-    "gs1composite",
-    "code39",
-    "code93",
-    "rationalizedCodabar",
-    "interleaved2of5",
-    "itf14",
-    "msi",
-    "pharmacode",
-    "databaromni",
-    "databartruncated",
-    "databarstacked",
-    "databarstackedomni",
-    "databarlimited",
-    "databarexpanded",
-    "databarexpandedstacked",
-    "royalmail",
-    "code11",
-    "industrial2of5",
-    "matrix2of5",
-    "code32",
-    "postnet",
-    "planet",
-    "onecode",
-    "kix",
-    "auspost",
-    "patch",
-];
+const SYMBOLOGY_IDS: [&str; 60] = symbolgen::SYMBOLOGY_NAMES;
 
 fn list_symbologies_json() -> Result<String, String> {
     serde_json::to_string(&SYMBOLOGY_IDS.to_vec()).map_err(|e| e.to_string())
@@ -383,6 +332,133 @@ pub extern "C" fn symbolgen_payload_expected(
 #[no_mangle]
 pub extern "C" fn symbolgen_payload_profiles() -> *mut c_char {
     guard_string(|| Ok(symbolgen::payload::list_profiles().to_string()))
+}
+
+fn write_buffer(bytes: Vec<u8>, out: *mut SymbolGenBuffer) -> Result<(), String> {
+    if out.is_null() {
+        return Err("null output buffer pointer".to_string());
+    }
+    let mut buf = bytes;
+    buf.shrink_to_fit();
+    let len = buf.len();
+    let data = buf.as_mut_ptr();
+    std::mem::forget(buf);
+    unsafe {
+        *out = SymbolGenBuffer { data, len };
+    }
+    Ok(())
+}
+
+/// Returns the template catalog (ids and descriptions) as JSON.
+#[no_mangle]
+pub extern "C" fn symbolgen_template_catalog() -> *mut c_char {
+    guard_string(|| Ok(symbolgen::template_catalog_json()))
+}
+
+/// Renders a document template to PNG bytes.
+#[no_mangle]
+pub extern "C" fn symbolgen_template_png(
+    template: *const c_char,
+    req_json: *const c_char,
+    out: *mut SymbolGenBuffer,
+) -> i32 {
+    guard_status(|| {
+        let template = unsafe { read_c_str(template) }?;
+        let req = unsafe { read_c_str(req_json) }?;
+        write_buffer(symbolgen::template_png(&template, &req)?, out)
+    })
+}
+
+/// Renders a document template to a vector PDF document.
+#[no_mangle]
+pub extern "C" fn symbolgen_template_pdf(
+    template: *const c_char,
+    req_json: *const c_char,
+    out: *mut SymbolGenBuffer,
+) -> i32 {
+    guard_status(|| {
+        let template = unsafe { read_c_str(template) }?;
+        let req = unsafe { read_c_str(req_json) }?;
+        write_buffer(symbolgen::template_pdf(&template, &req)?, out)
+    })
+}
+
+/// Renders a document template and returns geometry plus metadata as JSON.
+#[no_mangle]
+pub extern "C" fn symbolgen_template_meta(
+    template: *const c_char,
+    req_json: *const c_char,
+) -> *mut c_char {
+    guard_string(|| {
+        let template = unsafe { read_c_str(template) }?;
+        let req = unsafe { read_c_str(req_json) }?;
+        let meta = symbolgen::template_meta(&template, &req)?;
+        serde_json::to_string(&meta).map_err(|e| e.to_string())
+    })
+}
+
+/// Returns the non-barcode mark catalog (ids and descriptions) as JSON.
+#[no_mangle]
+pub extern "C" fn symbolgen_mark_catalog() -> *mut c_char {
+    guard_string(|| Ok(symbolgen::mark_catalog_json()))
+}
+
+/// Renders a non-barcode mark to PNG bytes.
+#[no_mangle]
+pub extern "C" fn symbolgen_mark_png(
+    kind: *const c_char,
+    req_json: *const c_char,
+    out: *mut SymbolGenBuffer,
+) -> i32 {
+    guard_status(|| {
+        let kind = unsafe { read_c_str(kind) }?;
+        let req = unsafe { read_c_str(req_json) }?;
+        write_buffer(symbolgen::mark_png(&kind, &req)?, out)
+    })
+}
+
+/// Renders a non-barcode mark to a vector PDF document.
+#[no_mangle]
+pub extern "C" fn symbolgen_mark_pdf(
+    kind: *const c_char,
+    req_json: *const c_char,
+    out: *mut SymbolGenBuffer,
+) -> i32 {
+    guard_status(|| {
+        let kind = unsafe { read_c_str(kind) }?;
+        let req = unsafe { read_c_str(req_json) }?;
+        write_buffer(symbolgen::mark_pdf(&kind, &req)?, out)
+    })
+}
+
+/// Renders a non-barcode mark and returns geometry plus metadata as JSON.
+#[no_mangle]
+pub extern "C" fn symbolgen_mark_meta(kind: *const c_char, req_json: *const c_char) -> *mut c_char {
+    guard_string(|| {
+        let kind = unsafe { read_c_str(kind) }?;
+        let req = unsafe { read_c_str(req_json) }?;
+        let meta = symbolgen::mark_meta(&kind, &req)?;
+        serde_json::to_string(&meta).map_err(|e| e.to_string())
+    })
+}
+
+/// Renders a stylised QR code to PNG bytes.
+#[no_mangle]
+pub extern "C" fn symbolgen_art_qr_png(req_json: *const c_char, out: *mut SymbolGenBuffer) -> i32 {
+    guard_status(|| {
+        let req = unsafe { read_c_str(req_json) }?;
+        write_buffer(symbolgen::art_qr_png(&req)?, out)
+    })
+}
+
+/// Renders a stylised QR code and returns geometry plus the scannability report as JSON.
+#[no_mangle]
+pub extern "C" fn symbolgen_art_qr_meta(req_json: *const c_char) -> *mut c_char {
+    guard_string(|| {
+        let req = unsafe { read_c_str(req_json) }?;
+        let meta = symbolgen::art_qr_meta(&req)?;
+        serde_json::to_string(&meta).map_err(|e| e.to_string())
+    })
 }
 
 #[cfg(feature = "jni-bridge")]
@@ -692,6 +768,198 @@ mod jni_bridge {
         run_string(&mut env, || {
             let fields = parse_fields_json(&fields_json)?;
             Ok(symbolgen::payload::expected_fields(&profile, &fields).to_string())
+        })
+    }
+
+    fn require_pair(
+        env: &mut JNIEnv,
+        first: &JString<'_>,
+        first_label: &str,
+        second: &JString<'_>,
+        second_label: &str,
+    ) -> Result<(String, String), String> {
+        let a = require_string(env, first, first_label)?;
+        let b = require_string(env, second, second_label)?;
+        Ok((a, b))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeTemplateCatalog(
+        mut env: JNIEnv,
+        _class: JClass,
+    ) -> jstring {
+        run_string(&mut env, || Ok(symbolgen::template_catalog_json()))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeMarkCatalog(
+        mut env: JNIEnv,
+        _class: JClass,
+    ) -> jstring {
+        run_string(&mut env, || Ok(symbolgen::mark_catalog_json()))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeTemplatePng(
+        mut env: JNIEnv,
+        _class: JClass,
+        template: JString,
+        request_json: JString,
+    ) -> jbyteArray {
+        let (template, req) = match require_pair(
+            &mut env,
+            &template,
+            "template",
+            &request_json,
+            "requestJson",
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_bytes(&mut env, || symbolgen::template_png(&template, &req))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeTemplatePdf(
+        mut env: JNIEnv,
+        _class: JClass,
+        template: JString,
+        request_json: JString,
+    ) -> jbyteArray {
+        let (template, req) = match require_pair(
+            &mut env,
+            &template,
+            "template",
+            &request_json,
+            "requestJson",
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_bytes(&mut env, || symbolgen::template_pdf(&template, &req))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeTemplateMeta(
+        mut env: JNIEnv,
+        _class: JClass,
+        template: JString,
+        request_json: JString,
+    ) -> jstring {
+        let (template, req) = match require_pair(
+            &mut env,
+            &template,
+            "template",
+            &request_json,
+            "requestJson",
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_string(&mut env, || {
+            let meta = symbolgen::template_meta(&template, &req)?;
+            serde_json::to_string(&meta).map_err(|e| e.to_string())
+        })
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeMarkPng(
+        mut env: JNIEnv,
+        _class: JClass,
+        kind: JString,
+        request_json: JString,
+    ) -> jbyteArray {
+        let (kind, req) = match require_pair(&mut env, &kind, "kind", &request_json, "requestJson")
+        {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_bytes(&mut env, || symbolgen::mark_png(&kind, &req))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeMarkPdf(
+        mut env: JNIEnv,
+        _class: JClass,
+        kind: JString,
+        request_json: JString,
+    ) -> jbyteArray {
+        let (kind, req) = match require_pair(&mut env, &kind, "kind", &request_json, "requestJson")
+        {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_bytes(&mut env, || symbolgen::mark_pdf(&kind, &req))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeMarkMeta(
+        mut env: JNIEnv,
+        _class: JClass,
+        kind: JString,
+        request_json: JString,
+    ) -> jstring {
+        let (kind, req) = match require_pair(&mut env, &kind, "kind", &request_json, "requestJson")
+        {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_string(&mut env, || {
+            let meta = symbolgen::mark_meta(&kind, &req)?;
+            serde_json::to_string(&meta).map_err(|e| e.to_string())
+        })
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeArtQrPng(
+        mut env: JNIEnv,
+        _class: JClass,
+        request_json: JString,
+    ) -> jbyteArray {
+        let req = match require_string(&mut env, &request_json, "requestJson") {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_bytes(&mut env, || symbolgen::art_qr_png(&req))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeArtQrMeta(
+        mut env: JNIEnv,
+        _class: JClass,
+        request_json: JString,
+    ) -> jstring {
+        let req = match require_string(&mut env, &request_json, "requestJson") {
+            Ok(v) => v,
+            Err(e) => {
+                set_last_error(&e);
+                return std::ptr::null_mut();
+            }
+        };
+        run_string(&mut env, || {
+            let meta = symbolgen::art_qr_meta(&req)?;
+            serde_json::to_string(&meta).map_err(|e| e.to_string())
         })
     }
 }
@@ -1803,5 +2071,149 @@ mod synth_abi_tests {
         assert_eq!(symbolgen_synth_mrz_zip(mrz, &mut mrz_zip), 0);
         assert!(take_buffer(mrz_zip).starts_with(b"PK\x03\x04"));
         symbolgen_synth_mrz_close(mrz);
+    }
+}
+
+#[cfg(test)]
+mod batch_bc_abi_tests {
+    use super::*;
+    use std::ffi::CStr;
+
+    fn c(s: &str) -> CString {
+        CString::new(s).unwrap()
+    }
+
+    fn take_string(ptr: *mut c_char) -> String {
+        assert!(!ptr.is_null(), "expected non-null string result");
+        let text = unsafe { CStr::from_ptr(ptr) }
+            .to_string_lossy()
+            .into_owned();
+        symbolgen_free_string(ptr);
+        text
+    }
+
+    fn take_buffer(buf: SymbolGenBuffer) -> Vec<u8> {
+        assert!(!buf.data.is_null(), "expected non-null buffer result");
+        let bytes = unsafe { std::slice::from_raw_parts(buf.data, buf.len) }.to_vec();
+        symbolgen_free_buffer(buf);
+        bytes
+    }
+
+    #[test]
+    fn symbology_list_includes_batch_c() {
+        let list: Vec<String> =
+            serde_json::from_str(&take_string(symbolgen_list_symbologies())).unwrap();
+        assert_eq!(list.len(), 60);
+        for name in [
+            "rmqr",
+            "hanxin",
+            "gridmatrix",
+            "mailmark",
+            "japanpost",
+            "fim",
+            "telepen",
+            "pharmacode2",
+            "ean2",
+            "ean5",
+        ] {
+            assert!(list.iter().any(|n| n == name), "{name} missing");
+        }
+    }
+
+    #[test]
+    fn template_and_mark_abi_smoke() {
+        let catalog = take_string(symbolgen_template_catalog());
+        assert!(catalog.contains("bare_symbol") && catalog.contains("tax_stamp_scene_label"));
+
+        let tpl = c("bare_symbol");
+        let req = c(r#"{"fields":{"symbology":"qrcode","text":"HELLO"}}"#);
+        let mut png_buf = SymbolGenBuffer {
+            data: std::ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            symbolgen_template_png(tpl.as_ptr(), req.as_ptr(), &mut png_buf),
+            0
+        );
+        let png = take_buffer(png_buf);
+        assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
+
+        let mut pdf_buf = SymbolGenBuffer {
+            data: std::ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            symbolgen_template_pdf(tpl.as_ptr(), req.as_ptr(), &mut pdf_buf),
+            0
+        );
+        let pdf = take_buffer(pdf_buf);
+        assert!(pdf.starts_with(b"%PDF-1.4") && pdf.ends_with(b"%%EOF\n"));
+
+        let meta: serde_json::Value = serde_json::from_str(&take_string(symbolgen_template_meta(
+            tpl.as_ptr(),
+            req.as_ptr(),
+        )))
+        .unwrap();
+        assert_eq!(meta["template"], "bare_symbol");
+        assert!(meta["widthMm"].as_f64().unwrap() > 10.0);
+
+        // Errors surface through last_error.
+        let bad = c("no_such_template");
+        let mut err_buf = SymbolGenBuffer {
+            data: std::ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            symbolgen_template_png(bad.as_ptr(), req.as_ptr(), &mut err_buf),
+            -1
+        );
+        let message = take_string(symbolgen_last_error());
+        assert!(message.contains("Unknown template"), "{message}");
+
+        let mark_catalog = take_string(symbolgen_mark_catalog());
+        assert!(mark_catalog.contains("micr") && mark_catalog.contains("omr"));
+        let kind = c("micr");
+        let empty = c("{}");
+        let mut mark_png = SymbolGenBuffer {
+            data: std::ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            symbolgen_mark_png(kind.as_ptr(), empty.as_ptr(), &mut mark_png),
+            0
+        );
+        assert!(take_buffer(mark_png).starts_with(&[0x89, b'P', b'N', b'G']));
+        let mut mark_pdf = SymbolGenBuffer {
+            data: std::ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(
+            symbolgen_mark_pdf(kind.as_ptr(), empty.as_ptr(), &mut mark_pdf),
+            0
+        );
+        assert!(take_buffer(mark_pdf).starts_with(b"%PDF-1.4"));
+        let mark_meta: serde_json::Value = serde_json::from_str(&take_string(symbolgen_mark_meta(
+            kind.as_ptr(),
+            empty.as_ptr(),
+        )))
+        .unwrap();
+        assert_eq!(mark_meta["kind"], "micr");
+        assert_eq!(mark_meta["meta"]["routingValid"], true);
+    }
+
+    #[test]
+    fn art_qr_abi_smoke() {
+        let req = c(r#"{"text":"https://example.com/art","moduleSize":6}"#);
+        let mut png_buf = SymbolGenBuffer {
+            data: std::ptr::null_mut(),
+            len: 0,
+        };
+        assert_eq!(symbolgen_art_qr_png(req.as_ptr(), &mut png_buf), 0);
+        assert!(take_buffer(png_buf).starts_with(&[0x89, b'P', b'N', b'G']));
+        let meta: serde_json::Value =
+            serde_json::from_str(&take_string(symbolgen_art_qr_meta(req.as_ptr()))).unwrap();
+        assert_eq!(meta["ecLevel"], "H");
+        assert_eq!(meta["report"]["scannable"], true);
+        assert!(meta["report"]["logo"].is_null());
     }
 }

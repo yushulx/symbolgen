@@ -27,8 +27,8 @@ and [iOS](../platforms/ios.md) guides.
 
 | Producer | Result | Release with |
 | --- | --- | --- |
-| `symbolgen_version`, `symbolgen_list_symbologies`, `symbolgen_encode_json`, `symbolgen_render_svg`, `symbolgen_module_matrix_json`, `symbolgen_last_error`, all `symbolgen_payload_*`, all `symbolgen_synth_*` text results | `char *` | `symbolgen_free_string(ptr)` |
-| `symbolgen_render_png`, `symbolgen_synth_*_sample_png`, `symbolgen_synth_*_zip`, `symbolgen_synth_taxstamp_render` | `SymbolGenBuffer { data, len }` | `symbolgen_free_buffer(buf)` |
+| `symbolgen_version`, `symbolgen_list_symbologies`, `symbolgen_encode_json`, `symbolgen_render_svg`, `symbolgen_module_matrix_json`, `symbolgen_template_catalog`, `symbolgen_template_meta`, `symbolgen_mark_catalog`, `symbolgen_mark_meta`, `symbolgen_art_qr_meta`, `symbolgen_last_error`, all `symbolgen_payload_*`, all `symbolgen_synth_*` text results | `char *` | `symbolgen_free_string(ptr)` |
+| `symbolgen_render_png`, `symbolgen_template_png`, `symbolgen_template_pdf`, `symbolgen_mark_png`, `symbolgen_mark_pdf`, `symbolgen_art_qr_png`, `symbolgen_synth_*_sample_png`, `symbolgen_synth_*_zip`, `symbolgen_synth_taxstamp_render` | `SymbolGenBuffer { data, len }` | `symbolgen_free_buffer(buf)` |
 | `symbolgen_render_rgba` | `SymbolGenRgba { width, height, data, len }` | `symbolgen_free_rgba(img)` |
 | Inputs (`const char *`) | borrowed | caller owns; never freed by SymbolGen |
 
@@ -61,9 +61,11 @@ alpha last). The renderer produces an opaque white background by default.
 | Function | Result |
 | --- | --- |
 | `char *symbolgen_version(void)` | Library version string, for example `"0.2.1"`. |
-| `char *symbolgen_list_symbologies(void)` | JSON array of the 50 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
-| `SYMBOLGEN_SYMBOLOGY_*` macros | One string-constant macro per canonical symbology name in `symbolgen.h` (`SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"`, `SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"`, ...), plus `SYMBOLGEN_SYMBOLOGY_COUNT`; see [symbologies.md](symbologies.md#the-50-symbologies). |
-| `char *symbolgen_payload_profiles(void)` | JSON array of payload profiles with `id`, `description` and suggested `symbologies`. |
+| `char *symbolgen_list_symbologies(void)` | JSON array of the 60 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
+| `SYMBOLGEN_SYMBOLOGY_*` macros | One string-constant macro per canonical symbology name in `symbolgen.h` (`SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"`, `SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"`, ...), plus `SYMBOLGEN_SYMBOLOGY_COUNT`; see [symbologies.md](symbologies.md#the-60-symbologies). |
+| `char *symbolgen_payload_profiles(void)` | JSON array of the 12 payload profiles with `id`, `description` and suggested `symbologies`. |
+| `char *symbolgen_template_catalog(void)` | JSON array of document templates `{ id, description }`. |
+| `char *symbolgen_mark_catalog(void)` | JSON array of non-barcode marks `{ id, description }`. |
 | `char *symbolgen_last_error(void)` | Thread-local message of the last failed call, or `NULL` when none is recorded. |
 
 ### Encoding and rendering
@@ -80,6 +82,23 @@ These functions accept the same flat JSON request object (see [Request JSON](#re
 
 On failure the binary functions return `-1` and leave `out` untouched; call
 `symbolgen_last_error()` for the message. `out` must not be `NULL`.
+
+### Document templates, marks and art QR
+
+Template and mark functions accept a JSON request (`fields` plus optional `dpi`) and return PNG
+bytes, vector PDF bytes or metadata JSON (`{ template|kind, width, height, widthMm, heightMm, dpi,
+meta }`). See [templates.md](templates.md) and [marks.md](marks.md) for ids and request fields.
+
+| Function | Result |
+| --- | --- |
+| `int32_t symbolgen_template_png(const char *template, const char *req_json, SymbolGenBuffer *out)` | PNG bytes of a template page. |
+| `int32_t symbolgen_template_pdf(const char *template, const char *req_json, SymbolGenBuffer *out)` | Vector PDF 1.4 document of a template page. |
+| `char *symbolgen_template_meta(const char *template, const char *req_json)` | Geometry and metadata JSON. |
+| `int32_t symbolgen_mark_png(const char *kind, const char *req_json, SymbolGenBuffer *out)` | PNG bytes of a non-barcode mark. |
+| `int32_t symbolgen_mark_pdf(const char *kind, const char *req_json, SymbolGenBuffer *out)` | Vector PDF 1.4 document of a non-barcode mark. |
+| `char *symbolgen_mark_meta(const char *kind, const char *req_json)` | Mark geometry, truth data and metadata JSON. |
+| `int32_t symbolgen_art_qr_png(const char *req_json, SymbolGenBuffer *out)` | PNG bytes of a stylised art QR code (`{"text": "...", ...ArtQrOptions}`). |
+| `char *symbolgen_art_qr_meta(const char *req_json)` | Geometry plus scannability report JSON (`report.scannable`, `report.warnings`, `report.contrastRatio`, `report.logo`). |
 
 ### Structured payloads
 
@@ -141,11 +160,11 @@ Frequently used options:
 | Option | Type | Notes |
 | --- | --- | --- |
 | `ecLevel` | string or number | QR and Micro QR: `L`/`M`/`Q`/`H`; PDF417 and MicroPDF417: numeric level `0..8`; Aztec: percentage `5..95`. |
-| `version` | number or string | QR version `1..40`; Data Matrix size such as `"16x16"`. |
-| `mask` | number | QR mask `0..7`. |
+| `version` | number or string | QR version `1..40`; Data Matrix size such as `"16x16"`; rMQR size name/index; Han Xin `1..84`; Grid Matrix `1..13`; Mailmark `7`/`9`/`29`. |
+| `mask` | number | QR mask `0..7`; Han Xin `0..3`. |
 | `columns`, `rows` | number | PDF417, DotCode, Data Matrix rectangular size and stacked variants. |
 | `format` | string | Data Matrix shape (`square` / `rectangle`); Aztec format (`full` / `compact` / `rune`). |
-| `mode` | string or number | QR mode or MaxiCode mode (`2..6`). |
+| `mode` | string or number | QR mode (`auto`, `numeric`, `alphanumeric`, `byte`, `kanji`), MaxiCode mode (`2..6`) or Telepen `compressed`. |
 | `ccVersion`, `ccColumns` | string / number | GS1-128 Composite component version (`a`/`b`/`c`) and column count. |
 | `height` | number | Bar height in millimetres for linear codes and the linear row of composites; default depends on the symbology. |
 | `scale`, `scaleX`, `scaleY` | number | Module scale (default `2`). |
@@ -155,6 +174,10 @@ Frequently used options:
 | `rotate` | string | `N`, `R` (90° clockwise), `L` (90° counter-clockwise) or `I` (180°). |
 | `quietZone` | number | Override the default quiet zone in modules. |
 | `rowMult` | number | PDF417 row height multiplier. |
+| `addon` | string | EAN-2/EAN-5 add-on digits appended to EAN-13/EAN-8/UPC-A/UPC-E. |
+| `truncated` | bool | PDF417 compact (truncated) symbol. |
+| `macroSegmentIndex`, `macroFileId`, `macroLast`, `macroSegmentCount` | number / string / bool / number | Macro PDF417 control block fields. |
+| `structuredAppend` | object | QR Structured Append `{ index, total, parity }` (`total` 2–16, `index` 0-based). |
 
 Example request:
 

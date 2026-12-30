@@ -1069,6 +1069,79 @@ pub fn from_digital_link(uri: &str) -> Result<Vec<Element>, String> {
     Ok(out)
 }
 
+/// Advanced GS1 Digital Link decomposition: base URL, primary key, path
+/// qualifiers, GS1 AI query parameters (`?10=...`) and non-GS1 attributes
+/// (`?linkType=gs1:pip`), plus malformed segments.
+pub fn parse_digital_link_uri(uri: &str) -> Value {
+    let Some((scheme, after_scheme)) = uri.split_once("://") else {
+        return json!({"errors": ["Digital Link must be an absolute URI"], "primaryKey": Value::Null});
+    };
+    let (host, rest) = after_scheme.split_once('/').unwrap_or((after_scheme, ""));
+    let base = format!("{scheme}://{host}");
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let segs: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    let mut primary_key = Value::Null;
+    let mut qualifiers: Vec<Value> = Vec::new();
+    let mut unknown: Vec<Value> = Vec::new();
+    let mut i = 0usize;
+    while i < segs.len() {
+        let key = percent_decode(segs[i]);
+        let value = segs.get(i + 1).map(|v| percent_decode(v));
+        let Some(value) = value else {
+            unknown.push(json!({"key": key, "value": Value::Null, "where": "path", "reason": "missing value segment"}));
+            break;
+        };
+        i += 2;
+        match lookup_ai(&key) {
+            Some(spec) => {
+                let entry = json!({"ai": key, "title": spec.title, "value": value});
+                if primary_key.is_null() {
+                    primary_key = entry;
+                } else {
+                    qualifiers.push(entry);
+                }
+            }
+            None => {
+                unknown.push(json!({"key": key, "value": value, "where": "path", "reason": "not a GS1 Application Identifier"}));
+            }
+        }
+    }
+    let mut query_elements: Vec<Value> = Vec::new();
+    let mut attributes: Vec<Value> = Vec::new();
+    if !query.is_empty() {
+        for pair in query.split('&') {
+            if pair.is_empty() {
+                continue;
+            }
+            match pair.split_once('=') {
+                Some((k, v)) => {
+                    let key = percent_decode(k);
+                    let value = percent_decode(v);
+                    match lookup_ai(&key) {
+                        Some(spec) => query_elements.push(json!({"ai": key, "title": spec.title, "value": value})),
+                        None => attributes.push(json!({"key": key, "value": value})),
+                    }
+                }
+                None => unknown.push(json!({"key": percent_decode(pair), "value": Value::Null, "where": "query", "reason": "query item has no '=' separator"})),
+            }
+        }
+    }
+    let link_type = attributes
+        .iter()
+        .find(|a| a.get("key").and_then(Value::as_str) == Some("linkType"))
+        .and_then(|a| a.get("value").cloned());
+    json!({
+        "baseUrl": base,
+        "primaryKey": primary_key,
+        "qualifiers": qualifiers,
+        "queryElements": query_elements,
+        "attributes": attributes,
+        "linkType": link_type,
+        "unknown": unknown,
+        "hasQualifiers": !qualifiers.is_empty() || !query_elements.is_empty(),
+    })
+}
+
 /// Parses and summarizes a GS1 element string.
 pub fn parse(input: &str) -> Value {
     let is_dl = input.starts_with("http://") || input.starts_with("https://");
@@ -1080,13 +1153,19 @@ pub fn parse(input: &str) -> Value {
     match parsed {
         Ok(elements) => {
             let (issues, fixed) = validate_elements(&elements);
+            let digital_link = if is_dl {
+                parse_digital_link_uri(input)
+            } else {
+                Value::Null
+            };
             json!({
                 "inputKind": if is_dl { "digitalLink" } else { "elementString" },
                 "elements": elements.iter().map(|e| json!({"ai": e.ai, "title": e.spec().map(|s| s.title), "value": e.value})).collect::<Vec<_>>(),
                 "hri": to_hri(&elements),
                 "fnc1": to_fnc1_string(&elements),
                 "issues": issues,
-                "normalized": fixed.iter().map(|e| json!({"ai": e.ai, "value": e.value})).collect::<Vec<_>>()
+                "normalized": fixed.iter().map(|e| json!({"ai": e.ai, "value": e.value})).collect::<Vec<_>>(),
+                "digitalLink": digital_link
             })
         }
         Err(e) => {

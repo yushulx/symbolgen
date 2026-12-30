@@ -11,14 +11,25 @@ pub use symbolgen_render as render;
 pub use symbolgen_synth as synth;
 
 pub use symbolgen_core::{
-    encode, encode_with_options, CodewordInfo, EncodeError, EncodeOptions, EncodeResult, Geometry,
-    RsBlockInfo, Segment, SegmentGroup, SegmentRole, Symbol, SymbolMeta, SymbologyId,
+    encode, encode_with_options, structured_append_parity, CodewordInfo, EcLevelInput, EncodeError,
+    EncodeOptions, EncodeResult, Geometry, RsBlockInfo, Segment, SegmentGroup, SegmentRole,
+    StructuredAppend, Symbol, SymbolMeta, SymbologyId, SYMBOLOGY_NAMES,
+};
+pub use symbolgen_render::art_qr::{
+    render_art_qr, render_art_qr_json, render_art_qr_with_logo, ArtQrOptions, ArtQrOutput,
+};
+pub use symbolgen_render::marks::{
+    mark_catalog, render_mark, render_mark_json, MarkOutput, MARK_NAMES,
+};
+pub use symbolgen_render::templates::{
+    render_template, render_template_json, render_template_with_logo, template_catalog,
+    TemplateOutput, TEMPLATE_NAMES,
 };
 pub use symbolgen_render::{
     parse_color, render_png, render_rgba, render_svg, RenderOptions, RgbaImage,
 };
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// Resolves a symbology name to a [`SymbologyId`].
 pub fn resolve_symbology(name: &str) -> Result<SymbologyId, String> {
@@ -125,4 +136,106 @@ pub fn module_matrix(symbol: &Symbol) -> ModuleMatrix {
 pub fn module_matrix_json(request_json: &str) -> Result<ModuleMatrix, String> {
     let symbol = encode_request_json(request_json)?;
     Ok(module_matrix(&symbol))
+}
+
+// ---------------------------------------------------------------------------
+// Document templates, non-barcode marks and art QR (cross-platform JSON surface)
+// ---------------------------------------------------------------------------
+
+fn parse_json_request(request_json: &str, kind: &str) -> Result<Value, String> {
+    serde_json::from_str(request_json).map_err(|e| format!("invalid {kind} JSON: {e}"))
+}
+
+/// Template catalog (ids and descriptions) as JSON.
+pub fn template_catalog_json() -> String {
+    template_catalog().to_string()
+}
+
+/// Mark catalog (ids and descriptions) as JSON.
+pub fn mark_catalog_json() -> String {
+    mark_catalog().to_string()
+}
+
+fn template_meta_value(out: &TemplateOutput) -> Value {
+    json!({
+        "template": out.template,
+        "width": out.width,
+        "height": out.height,
+        "widthMm": out.width_mm,
+        "heightMm": out.height_mm,
+        "dpi": out.dpi,
+        "meta": out.meta,
+    })
+}
+
+fn mark_meta_value(out: &MarkOutput) -> Value {
+    json!({
+        "kind": out.kind,
+        "width": out.width,
+        "height": out.height,
+        "widthMm": out.width_mm,
+        "heightMm": out.height_mm,
+        "dpi": out.dpi,
+        "meta": out.meta,
+    })
+}
+
+/// Renders a document template to PNG bytes. `request_json` is the template request object
+/// (`fields` plus optional `dpi`).
+pub fn template_png(template: &str, request_json: &str) -> Result<Vec<u8>, String> {
+    let request = parse_json_request(request_json, "template")?;
+    render_template(template, &request)?.png()
+}
+
+/// Renders a document template to a vector PDF document.
+pub fn template_pdf(template: &str, request_json: &str) -> Result<Vec<u8>, String> {
+    let request = parse_json_request(request_json, "template")?;
+    Ok(render_template(template, &request)?.pdf)
+}
+
+/// Renders a document template and returns dimensions plus metadata as JSON.
+pub fn template_meta(template: &str, request_json: &str) -> Result<Value, String> {
+    let request = parse_json_request(request_json, "template")?;
+    let out = render_template(template, &request)?;
+    Ok(template_meta_value(&out))
+}
+
+/// Renders a non-barcode mark to PNG bytes.
+pub fn mark_png(kind: &str, request_json: &str) -> Result<Vec<u8>, String> {
+    let request = parse_json_request(request_json, "mark")?;
+    render_mark(kind, &request)?.png()
+}
+
+/// Renders a non-barcode mark to a vector PDF document.
+pub fn mark_pdf(kind: &str, request_json: &str) -> Result<Vec<u8>, String> {
+    let request = parse_json_request(request_json, "mark")?;
+    Ok(render_mark(kind, &request)?.pdf)
+}
+
+/// Renders a non-barcode mark and returns dimensions plus metadata as JSON.
+pub fn mark_meta(kind: &str, request_json: &str) -> Result<Value, String> {
+    let request = parse_json_request(request_json, "mark")?;
+    let out = render_mark(kind, &request)?;
+    Ok(mark_meta_value(&out))
+}
+
+/// Renders a stylised QR code to PNG bytes from a `{"text": ..., ...ArtQrOptions}` request.
+pub fn art_qr_png(request_json: &str) -> Result<Vec<u8>, String> {
+    let request = parse_json_request(request_json, "art QR")?;
+    render_art_qr_json(&request)?.png()
+}
+
+/// Renders a stylised QR code and returns geometry plus the scannability report as JSON.
+pub fn art_qr_meta(request_json: &str) -> Result<Value, String> {
+    let request = parse_json_request(request_json, "art QR")?;
+    let out = render_art_qr_json(&request)?;
+    Ok(json!({
+        "width": out.width,
+        "height": out.height,
+        "moduleSize": out.module_size,
+        "modules": out.modules,
+        "quietZone": out.quiet_zone,
+        "ecLevel": out.ec_level,
+        "report": out.report,
+    }))
 }

@@ -102,7 +102,7 @@ messages are per thread.
 | --- | --- | --- |
 | `version()` | `String` | Library version. |
 | `lastError()` | `String` | Last native error message (`""` when none). |
-| `listSymbologies()` | `String` | JSON array of the 50 supported symbology names. |
+| `listSymbologies()` | `String` | JSON array of the 60 supported symbology names. |
 | `encodeJson(requestJson)` | `String` | Structure-annotated `Symbol` JSON. |
 | `renderSvg(requestJson)` | `String` | SVG document string. |
 | `renderPng(requestJson)` | `byte[]` | PNG bytes (decode with `BitmapFactory` or save to a file). |
@@ -113,6 +113,16 @@ messages are per thread.
 | `payloadParse(profile, rawText)` | `String` | ParseResult JSON (`profile` may be `"auto"`). |
 | `payloadApplyFix(fieldsJson, fixJson)` | `String` | Updated fields JSON. |
 | `payloadExpected(profile, fieldsJson)` | `String` | Ground-truth expected fields JSON. |
+| `templateCatalog()` | `String` | Document template catalog JSON. |
+| `markCatalog()` | `String` | Non-barcode mark catalog JSON. |
+| `templatePng(template, requestJson)` | `byte[]` | Template page PNG bytes. |
+| `templatePdf(template, requestJson)` | `byte[]` | Template page vector PDF bytes. |
+| `templateMeta(template, requestJson)` | `String` | Template geometry and metadata JSON. |
+| `markPng(kind, requestJson)` | `byte[]` | Mark PNG bytes. |
+| `markPdf(kind, requestJson)` | `byte[]` | Mark vector PDF bytes. |
+| `markMeta(kind, requestJson)` | `String` | Mark geometry, truth data and metadata JSON. |
+| `artQrPng(requestJson)` | `byte[]` | Stylised art QR PNG bytes. |
+| `artQrMeta(requestJson)` | `String` | Art QR geometry and scannability report JSON. |
 
 Raw native methods are also exposed as `native*` methods (`nativeVersion`, `nativeRenderPng`, ...)
 if you prefer to handle `null` results yourself. The request JSON format is shared with every other

@@ -4,11 +4,14 @@ Pure-Rust cross-platform generator for barcodes, 2D codes, MRZ and machine-reada
 
 `symbolgen` is the facade crate that ties the SymbolGen workspace together:
 
-- 50 symbologies (retail/logistics 1D, PATCH Code, QR/Micro QR, Data Matrix, PDF417, MicroPDF417,
-  Aztec, MaxiCode, DotCode, GS1 Composite, postal codes)
+- 60 symbologies (retail/logistics 1D, PATCH Code, QR/Micro QR, Data Matrix, PDF417, MicroPDF417,
+  Aztec, MaxiCode, DotCode, GS1 Composite, rMQR, Han Xin, Grid Matrix, Mailmark, Japan Post, FIM,
+  Telepen, Pharmacode Two-Track, EAN/UPC add-ons, postal codes)
 - Structure-annotated `Symbol` IR (`segments`, `codewords`, Reed-Solomon blocks, module matrix)
-- Structured payload profiles: GS1, AAMVA, BCBP, EMV (MPM and CPM), VIN, MRZ, Tax Stamp, vCard
-- RGBA, PNG and SVG rendering with built-in HRI glyphs
+- Structured payload profiles: GS1, AAMVA, BCBP, EMV (MPM and CPM), VIN, MRZ, Tax Stamp, vCard,
+  NDEF, HIBCC, ISBT 128, UIC 918.3
+- RGBA, PNG, SVG and vector PDF rendering, 12 document templates, 14 non-barcode marks, Art QR
+  with scannability reports and logo budget checks
 - Optional `synth` feature: deterministic degraded datasets and scene synthesis
   (`symbolgen-synth`)
 
@@ -54,6 +57,8 @@ C ABI and WebAssembly layers.
 
 - [Repository and full documentation](https://github.com/yushulx/symbolgen)
 - [Supported symbologies](https://github.com/yushulx/symbolgen/blob/main/docs/api/symbologies.md)
+- [Templates and PDF](https://github.com/yushulx/symbolgen/blob/main/docs/api/templates.md)
+- [Non-barcode marks](https://github.com/yushulx/symbolgen/blob/main/docs/api/marks.md)
 - [Rust API](https://github.com/yushulx/symbolgen/blob/main/docs/api/rust.md)
 - [Payload profiles](https://github.com/yushulx/symbolgen/blob/main/docs/api/payload-profiles.md)
 - [Synthetic datasets](https://github.com/yushulx/symbolgen/blob/main/docs/api/synth.md)

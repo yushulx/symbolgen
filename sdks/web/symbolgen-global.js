@@ -203,6 +203,49 @@
     return JSON.parse(bindings.payload_expected(profile, JSON.stringify(fields)));
   }
 
+  function templateCatalog() {
+    return JSON.parse(bindings.template_catalog());
+  }
+
+  function markCatalog() {
+    return JSON.parse(bindings.mark_catalog());
+  }
+
+  function renderTemplate(template, request) {
+    var req = JSON.stringify(request || {});
+    try {
+      var result = JSON.parse(bindings.template_meta(template, req));
+      result.png = bindings.template_png(template, req);
+      result.pdf = bindings.template_pdf(template, req);
+      return result;
+    } catch (e) {
+      throw toError(e);
+    }
+  }
+
+  function renderMark(kind, request) {
+    var req = JSON.stringify(request || {});
+    try {
+      var result = JSON.parse(bindings.mark_meta(kind, req));
+      result.png = bindings.mark_png(kind, req);
+      result.pdf = bindings.mark_pdf(kind, req);
+      return result;
+    } catch (e) {
+      throw toError(e);
+    }
+  }
+
+  function renderArtQr(request) {
+    var req = JSON.stringify(request || {});
+    try {
+      var result = JSON.parse(bindings.art_qr_meta(req));
+      result.png = bindings.art_qr_png(req);
+      return result;
+    } catch (e) {
+      throw toError(e);
+    }
+  }
+
   var api = {
     toCanvas: toCanvas,
     toSvg: toSvg,
@@ -218,7 +261,12 @@
     buildPayload: buildPayload,
     parsePayload: parsePayload,
     applyFix: applyFix,
-    expectedFields: expectedFields
+    expectedFields: expectedFields,
+    templateCatalog: templateCatalog,
+    markCatalog: markCatalog,
+    renderTemplate: renderTemplate,
+    renderMark: renderMark,
+    renderArtQr: renderArtQr
   };
   Object.defineProperty(api, 'version', {
     enumerable: true,

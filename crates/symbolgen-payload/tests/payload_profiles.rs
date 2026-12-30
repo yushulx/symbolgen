@@ -265,5 +265,9 @@ fn generic_validate_build_parse_dispatch() {
     .unwrap();
     let parsed = payload::parse_payload("emv", &emv);
     assert_eq!(parsed["crcValid"], true);
-    assert_eq!(payload::list_profiles().as_array().unwrap().len(), 8);
+    assert_eq!(
+        payload::list_profiles().as_array().unwrap().len(),
+        payload::PROFILE_NAMES.len()
+    );
+    assert!(payload::PROFILE_NAMES.len() >= 12);
 }

@@ -64,6 +64,36 @@ public final class SymbolGen {
     /** Returns the ground-truth expected fields for a profile as JSON. */
     public static native String nativePayloadExpected(String profile, String fieldsJson);
 
+    /** Returns the document template catalog (ids and descriptions) as JSON. */
+    public static native String nativeTemplateCatalog();
+
+    /** Returns the non-barcode mark catalog (ids and descriptions) as JSON. */
+    public static native String nativeMarkCatalog();
+
+    /** Renders a document template to PNG bytes. */
+    public static native byte[] nativeTemplatePng(String template, String requestJson);
+
+    /** Renders a document template to a vector PDF document. */
+    public static native byte[] nativeTemplatePdf(String template, String requestJson);
+
+    /** Renders a document template and returns geometry plus metadata as JSON. */
+    public static native String nativeTemplateMeta(String template, String requestJson);
+
+    /** Renders a non-barcode mark to PNG bytes. */
+    public static native byte[] nativeMarkPng(String kind, String requestJson);
+
+    /** Renders a non-barcode mark to a vector PDF document. */
+    public static native byte[] nativeMarkPdf(String kind, String requestJson);
+
+    /** Renders a non-barcode mark and returns geometry plus metadata as JSON. */
+    public static native String nativeMarkMeta(String kind, String requestJson);
+
+    /** Renders a stylised QR code to PNG bytes. */
+    public static native byte[] nativeArtQrPng(String requestJson);
+
+    /** Renders a stylised QR code and returns geometry plus the scannability report as JSON. */
+    public static native String nativeArtQrMeta(String requestJson);
+
     /** Library version string. */
     public static String version() {
         return check(nativeVersion());
@@ -132,6 +162,63 @@ public final class SymbolGen {
     /** Ground-truth expected fields JSON. */
     public static String payloadExpected(String profile, String fieldsJson) {
         return check(nativePayloadExpected(profile, fieldsJson));
+    }
+
+    /** Document template catalog as JSON. */
+    public static String templateCatalog() {
+        return check(nativeTemplateCatalog());
+    }
+
+    /** Non-barcode mark catalog as JSON. */
+    public static String markCatalog() {
+        return check(nativeMarkCatalog());
+    }
+
+    /** PNG bytes for a document template (for example {@code bare_symbol}, {@code gs1_shipping_label}). */
+    public static byte[] templatePng(String template, String requestJson) {
+        return requireBytes(nativeTemplatePng(template, requestJson));
+    }
+
+    /** Vector PDF document for a document template. */
+    public static byte[] templatePdf(String template, String requestJson) {
+        return requireBytes(nativeTemplatePdf(template, requestJson));
+    }
+
+    /** Template geometry and metadata as JSON. */
+    public static String templateMeta(String template, String requestJson) {
+        return check(nativeTemplateMeta(template, requestJson));
+    }
+
+    /** PNG bytes for a non-barcode mark (for example {@code micr}, {@code omr}, {@code quality_card}). */
+    public static byte[] markPng(String kind, String requestJson) {
+        return requireBytes(nativeMarkPng(kind, requestJson));
+    }
+
+    /** Vector PDF document for a non-barcode mark. */
+    public static byte[] markPdf(String kind, String requestJson) {
+        return requireBytes(nativeMarkPdf(kind, requestJson));
+    }
+
+    /** Mark geometry and metadata as JSON. */
+    public static String markMeta(String kind, String requestJson) {
+        return check(nativeMarkMeta(kind, requestJson));
+    }
+
+    /** PNG bytes for a stylised art QR code. */
+    public static byte[] artQrPng(String requestJson) {
+        return requireBytes(nativeArtQrPng(requestJson));
+    }
+
+    /** Art QR geometry and scannability report as JSON. */
+    public static String artQrMeta(String requestJson) {
+        return check(nativeArtQrMeta(requestJson));
+    }
+
+    private static byte[] requireBytes(byte[] data) {
+        if (data == null) {
+            throw new IllegalStateException(lastError());
+        }
+        return data;
     }
 
     private static String check(String value) {

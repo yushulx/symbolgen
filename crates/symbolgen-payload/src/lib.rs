@@ -9,8 +9,12 @@ pub mod aamva_jurisdictions;
 pub mod bcbp;
 pub mod emv;
 pub mod gs1;
+pub mod hibcc;
+pub mod isbt128;
 pub mod mrz;
+pub mod ndef;
 pub mod taxstamp;
+pub mod uic9183;
 pub mod vcard;
 pub mod vin;
 
@@ -18,7 +22,8 @@ use serde_json::{json, Value};
 
 /// Names of all supported payload profiles.
 pub const PROFILE_NAMES: &[&str] = &[
-    "gs1", "aamva", "bcbp", "emv", "vin", "mrz", "taxstamp", "vcard",
+    "gs1", "aamva", "bcbp", "emv", "vin", "mrz", "taxstamp", "vcard", "ndef", "hibcc", "isbt128",
+    "uic9183",
 ];
 
 /// Describes a payload profile for dynamic form generation.
@@ -70,6 +75,22 @@ pub fn list_profiles() -> Value {
                         ],
                     ),
                     "vcard" => ("vCard 2.1 / 3.0 / 4.0 contact payload", vec!["qrcode"]),
+                    "ndef" => (
+                        "NFC Forum NDEF message (URI, Text, Smart Poster, MIME, AAR, external) as Base64 or hex",
+                        vec!["qrcode", "datamatrix", "azteccode"],
+                    ),
+                    "hibcc" => (
+                        "HIBCC Health Industry Bar Code primary data (LIC, product number, mod-43 check character)",
+                        vec!["code128", "code39", "datamatrix", "pdf417", "qrcode"],
+                    ),
+                    "isbt128" => (
+                        "ISBT 128-style blood/tissue product data content (DIN, product code, expiry, ABO/Rh, check value)",
+                        vec!["code128", "datamatrix"],
+                    ),
+                    "uic9183" => (
+                        "UIC 918.3 / TAP TSI rail ticket TLB records (U_HEAD, U_TLAY, carrier records)",
+                        vec!["azteccode", "pdf417", "qrcode", "datamatrix"],
+                    ),
                     _ => ("", vec![]),
                 };
                 json!({
@@ -124,6 +145,10 @@ pub fn build_payload(profile: &str, fields: &Value) -> Result<String, String> {
             taxstamp::payload(sub, fields)
         }
         "vcard" => vcard::build(fields),
+        "ndef" => ndef::build_payload(fields),
+        "hibcc" => hibcc::build(fields),
+        "isbt128" => isbt128::build(fields),
+        "uic9183" => uic9183::build(fields),
         other => Err(format!("Unknown payload profile: {other}")),
     }
 }
@@ -309,6 +334,76 @@ pub fn validate_payload(profile: &str, fields: &Value) -> Value {
                 "canonicalPayload": Value::Null
             }),
         },
+        "ndef" => {
+            let problems = ndef::validate_fields(fields);
+            let built = ndef::build_payload(fields);
+            let all_errors = built.is_err();
+            let issues: Vec<Value> = problems
+                .iter()
+                .map(|m| {
+                    issue(
+                        "NDEF_VALIDATION",
+                        if all_errors { "error" } else { "warning" },
+                        None,
+                        m.clone(),
+                    )
+                })
+                .collect();
+            json!({
+                "ok": built.is_ok(),
+                "issues": issues,
+                "canonicalPayload": built.clone().ok(),
+                "normalizedFields": fields,
+                "messageBytes": built.as_ref().ok().map(|p| ndef::decode_text(p).map(|b| b.len()).unwrap_or(0))
+            })
+        }
+        "hibcc" => {
+            let problems = hibcc::validate_fields(fields);
+            let issues: Vec<Value> = problems
+                .iter()
+                .map(|m| issue("HIBCC_VALIDATION", "error", None, m.clone()))
+                .collect();
+            let built = hibcc::build(fields);
+            json!({
+                "ok": problems.is_empty() && built.is_ok(),
+                "issues": issues,
+                "canonicalPayload": built.ok(),
+                "normalizedFields": fields
+            })
+        }
+        "isbt128" => {
+            let problems = isbt128::validate_fields(fields);
+            let issues: Vec<Value> = problems
+                .iter()
+                .map(|m| issue("ISBT128_VALIDATION", "error", None, m.clone()))
+                .collect();
+            let built = isbt128::build(fields);
+            json!({
+                "ok": problems.is_empty() && built.is_ok(),
+                "issues": issues,
+                "canonicalPayload": built.ok(),
+                "normalizedFields": fields
+            })
+        }
+        "uic9183" => {
+            let problems = uic9183::validate_fields(fields);
+            let issues: Vec<Value> = problems
+                .iter()
+                .map(|m| issue("UIC9183_VALIDATION", "error", None, m.clone()))
+                .collect();
+            let built = uic9183::build(fields);
+            let parsed = built
+                .as_ref()
+                .map(|p| uic9183::parse(p))
+                .unwrap_or(Value::Null);
+            json!({
+                "ok": problems.is_empty() && built.is_ok(),
+                "issues": issues,
+                "canonicalPayload": built.ok(),
+                "normalizedFields": fields,
+                "recordCount": parsed["recordCount"],
+            })
+        }
         other => json!({
             "ok": false,
             "issues": [issue("UNKNOWN_PROFILE", "error", Some("profile"), format!("Unknown payload profile: {other}"))],
@@ -339,6 +434,12 @@ pub fn parse_payload(profile: &str, raw: &str) -> Value {
             }
         } else if raw.len() == 17 && raw.chars().all(|c| c.is_ascii_alphanumeric()) {
             "vin"
+        } else if raw.starts_with("U_HEAD") && uic9183::looks_like(raw) {
+            "uic9183"
+        } else if raw.starts_with('=') && raw.contains('>') && raw.contains('|') {
+            "isbt128"
+        } else if ndef::looks_like_ndef(raw) {
+            "ndef"
         } else {
             "mrz-or-raw"
         }
@@ -365,6 +466,10 @@ pub fn parse_payload(profile: &str, raw: &str) -> Value {
         }
         "taxstamp" => taxstamp::parse(raw, &json!({})),
         "vcard" => vcard::parse(raw),
+        "ndef" => ndef::parse_payload(raw),
+        "hibcc" => hibcc::parse(raw),
+        "isbt128" => isbt128::parse(raw),
+        "uic9183" => uic9183::parse(raw),
         other => json!({"errors": [format!("Unknown payload profile: {other}")]}),
     }
 }
@@ -446,6 +551,24 @@ pub fn expected_fields(profile: &str, fields: &Value) -> Value {
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| vin::build(fields).unwrap_or_default());
             vin::analyze(&vin_text, standard)
+        }
+        "hibcc" => hibcc::expected_fields(fields),
+        "isbt128" => isbt128::expected_fields(fields),
+        "uic9183" => uic9183::expected_fields(fields),
+        "ndef" => {
+            let built = build_payload("ndef", fields);
+            let parsed = built
+                .as_ref()
+                .map(|p| ndef::parse_payload(p))
+                .unwrap_or(Value::Null);
+            json!({
+                "profile": "ndef",
+                "payload": built.clone().ok(),
+                "payloadHex": parsed["hex"],
+                "recordCount": parsed["recordCount"],
+                "records": parsed["records"],
+                "errors": parsed["errors"],
+            })
         }
         other => json!({
             "profile": other,

@@ -72,18 +72,18 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
-      - run: cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --release
+      - run: cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --profile wasm
       - run: >-
           wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen
-          target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+          target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
       - run: |
           wasm-bindgen --target no-modules --out-dir /tmp/symbolgen-nm --out-name symbolgen \
-            target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+            target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
           cp /tmp/symbolgen-nm/symbolgen.js sdks/web/symbolgen_glue.js
-      - run: cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --release
+      - run: cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --profile wasm
       - run: |
           wasm-bindgen --target no-modules --out-dir /tmp/symbolgen-synth --out-name symbolgen_synth \
-            target/wasm32-unknown-unknown/release/symbolgen_synth_wasm.wasm
+            target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
           cp /tmp/symbolgen-synth/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
           cp /tmp/symbolgen-synth/symbolgen_synth_bg.wasm sdks/web/symbolgen_synth_bg.wasm
           cp /tmp/symbolgen-synth/symbolgen_synth.d.ts sdks/web/symbolgen_synth.d.ts

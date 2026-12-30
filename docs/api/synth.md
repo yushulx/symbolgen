@@ -325,9 +325,9 @@ entries behind `com.symbolgen.SymbolGenSynth` (`openBarcodeSession`, `openMrzSes
 ## Building the synth WebAssembly bundle
 
 ```bash
-cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --release
+cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --profile wasm
 wasm-bindgen --target no-modules --out-dir sdks/web --out-name symbolgen_synth \
-  target/wasm32-unknown-unknown/release/symbolgen_synth_wasm.wasm
+  target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
 mv sdks/web/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
 ```
 

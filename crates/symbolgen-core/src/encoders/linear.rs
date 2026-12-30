@@ -1188,8 +1188,105 @@ fn encode_upce_inner(text: &str) -> EncodeResult<(Vec<u8>, String)> {
     Ok((bits, full8))
 }
 
-pub fn encode_ean_upc(sym: SymbologyId, text: &str) -> EncodeResult<Symbol> {
-    let (bits, hri) = match sym {
+const EAN_ADDON_A: [&str; 10] = [
+    "3211", "2221", "2122", "1411", "1132", "1231", "1114", "1312", "1213", "3112",
+];
+const EAN_ADDON_B: [&str; 10] = [
+    "1123", "1222", "2212", "1141", "2311", "1321", "4111", "2131", "3121", "2113",
+];
+const EAN2_PARITY: [[char; 2]; 4] = [['A', 'A'], ['A', 'B'], ['B', 'A'], ['B', 'B']];
+const EAN5_PARITY: [[char; 5]; 10] = [
+    ['B', 'B', 'A', 'A', 'A'],
+    ['B', 'A', 'B', 'A', 'A'],
+    ['B', 'A', 'A', 'B', 'A'],
+    ['B', 'A', 'A', 'A', 'B'],
+    ['A', 'B', 'B', 'A', 'A'],
+    ['A', 'A', 'B', 'B', 'A'],
+    ['A', 'A', 'A', 'B', 'B'],
+    ['A', 'B', 'A', 'B', 'A'],
+    ['A', 'B', 'A', 'A', 'B'],
+    ['A', 'A', 'B', 'A', 'B'],
+];
+
+fn parse_addon_digits(text: &str, symbology: &str) -> EncodeResult<String> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Err(EncodeError::payload(symbology, "add-on digits are empty"));
+    }
+    if !t.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(EncodeError::payload(
+            symbology,
+            "EAN/UPC add-on accepts digits only",
+        ));
+    }
+    if t.len() != 2 && t.len() != 5 {
+        return Err(EncodeError::length(
+            symbology,
+            t.len(),
+            "EAN/UPC add-on must be 2 or 5 digits",
+        ));
+    }
+    Ok(t.to_string())
+}
+
+/// Builds the module bits of an EAN-2 or EAN-5 add-on (including start pattern,
+/// glyph separators and parity-selected L/G digits).
+fn addon_bits(digits: &str) -> EncodeResult<Vec<u8>> {
+    let parity: Vec<char> = if digits.len() == 2 {
+        let value: usize = digits
+            .parse()
+            .map_err(|_| EncodeError::payload("ean2", "EAN-2 add-on must contain digits only"))?;
+        EAN2_PARITY[value % 4].to_vec()
+    } else {
+        let d: Vec<usize> = digits.bytes().map(|b| usize::from(b - b'0')).collect();
+        let sum = 3 * (d[0] + d[2] + d[4]) + 9 * (d[1] + d[3]);
+        EAN5_PARITY[sum % 10].to_vec()
+    };
+    let mut widths = String::from("112");
+    for (i, b) in digits.bytes().enumerate() {
+        let d = usize::from(b - b'0');
+        widths.push_str(match parity[i] {
+            'A' => EAN_ADDON_A[d],
+            _ => EAN_ADDON_B[d],
+        });
+        if i + 1 != digits.len() {
+            widths.push_str("11");
+        }
+    }
+    let mut bits = Vec::new();
+    let mut dark = true;
+    for ch in widths.bytes() {
+        let n = usize::from(ch - b'0');
+        bits.extend(std::iter::repeat_n(if dark { 1u8 } else { 0u8 }, n));
+        dark = !dark;
+    }
+    Ok(bits)
+}
+
+pub fn encode_ean_upc(sym: SymbologyId, text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> {
+    if matches!(sym, SymbologyId::Ean2 | SymbologyId::Ean5) {
+        let want = if sym == SymbologyId::Ean2 { 2 } else { 5 };
+        let digits = parse_addon_digits(text, sym.name())?;
+        if digits.len() != want {
+            return Err(EncodeError::length(
+                sym.name(),
+                digits.len(),
+                format!("{} requires exactly {want} digits", sym.name()),
+            ));
+        }
+        let bits = addon_bits(&digits)?;
+        let runs = modules_to_runs(&bits);
+        let segments = vec![segment(
+            "addon",
+            format!("Supplemental add-on — {digits}"),
+            SegmentRole::Data,
+            SegmentGroup::Data,
+            0..runs.len(),
+            Some(digits.clone()),
+        )];
+        return Ok(make_linear_symbol(sym, runs, digits, segments));
+    }
+    let (mut bits, mut hri) = match sym {
         SymbologyId::Ean13 => encode_ean13_inner(text)?,
         SymbologyId::Ean8 => encode_ean8_inner(text)?,
         SymbologyId::UpcA => {
@@ -1207,8 +1304,23 @@ pub fn encode_ean_upc(sym: SymbologyId, text: &str) -> EncodeResult<Symbol> {
             ))
         }
     };
+    let mut addon_info: Option<(usize, String)> = None;
+    if let Some(raw_addon) = opts
+        .addon
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let addon = parse_addon_digits(raw_addon, sym.name())?;
+        let gap = if sym == SymbologyId::UpcA { 9 } else { 7 };
+        let base_modules = bits.len();
+        bits.extend(std::iter::repeat_n(0u8, gap));
+        bits.extend(addon_bits(&addon)?);
+        hri = format!("{hri}+{addon}");
+        addon_info = Some((base_modules, addon));
+    }
     let runs = modules_to_runs(&bits);
-    let segments = match sym {
+    let mut segments = match sym {
         SymbologyId::Ean13 | SymbologyId::UpcA => vec![
             guard_segment("guard-start", "Start guard", &runs, 0, 3),
             segment(
@@ -1265,6 +1377,16 @@ pub fn encode_ean_upc(sym: SymbologyId, text: &str) -> EncodeResult<Symbol> {
         ],
         _ => linear_segments_from_runs(&runs, "UPC/EAN bars and guards"),
     };
+    if let Some((start_module, addon)) = addon_info {
+        segments.push(segment(
+            "addon",
+            format!("Supplemental add-on — {addon}"),
+            SegmentRole::Data,
+            SegmentGroup::Data,
+            run_range_for_modules(&runs, start_module, bits.len()),
+            Some(addon),
+        ));
+    }
     Ok(make_linear_symbol(sym, runs, hri, segments))
 }
 

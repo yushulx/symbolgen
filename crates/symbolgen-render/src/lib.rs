@@ -12,7 +12,14 @@
 use serde::{Deserialize, Serialize};
 use symbolgen_core::{EncodeError, EncodeResult, Geometry, Symbol};
 
+pub mod art_qr;
+pub mod canvas;
 mod font;
+pub mod logo;
+pub mod marks;
+pub mod mrz_layout;
+pub mod pdf;
+pub mod templates;
 
 /// Rendering parameters shared by `render_rgba`, `render_png` and `render_svg`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -754,9 +761,8 @@ fn layout_rects(symbol: &Symbol, opts: &RenderOptions, rot: Rotation) -> (u32, u
     }
 }
 
-/// Renders a symbol to PNG bytes.
-pub fn render_png(symbol: &Symbol, opts: &RenderOptions) -> EncodeResult<Vec<u8>> {
-    let img = render_rgba(symbol, opts);
+/// Encodes an RGBA8 image as PNG bytes.
+pub fn encode_png_image(img: &RgbaImage) -> EncodeResult<Vec<u8>> {
     let mut out = Vec::with_capacity((img.width as usize) * (img.height as usize) * 2);
     {
         let mut encoder = png::Encoder::new(&mut out, img.width, img.height);
@@ -770,6 +776,12 @@ pub fn render_png(symbol: &Symbol, opts: &RenderOptions) -> EncodeResult<Vec<u8>
             .map_err(|e| EncodeError::payload("png", format!("PNG encode error: {e}")))?;
     }
     Ok(out)
+}
+
+/// Renders a symbol to PNG bytes.
+pub fn render_png(symbol: &Symbol, opts: &RenderOptions) -> EncodeResult<Vec<u8>> {
+    let img = render_rgba(symbol, opts);
+    encode_png_image(&img)
 }
 
 fn color_hex(c: [u8; 4]) -> String {

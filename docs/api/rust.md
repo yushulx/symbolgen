@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Symbology identifiers
 
-`SymbologyId` is a Serde enum with lowercase names for the 50 supported symbologies:
+`SymbologyId` is a Serde enum with lowercase names for the 60 supported symbologies:
 `QrCode`, `Gs1QrCode`, `Gs1QrDigitalLink`, `MicroQrCode`, `DataMatrix`, `Gs1DataMatrix`,
 `Gs1DmDigitalLink`, `DataMatrixRectangular`, `Pdf417`, `MicroPdf417`, `Aztec`, `MaxiCode`,
 `DotCode`, `Gs1DotCode`, `Ean13`, `Ean8`, `UpcA`, `UpcE`, `Code128`, `Code128A`, `Code128B`,
@@ -55,7 +55,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 `Itf14`, `Msi`, `Pharmacode`, `DataBarOmni`, `DataBarTruncated`, `DataBarStacked`,
 `DataBarStackedOmni`, `DataBarLimited`, `DataBarExpanded`, `DataBarExpandedStacked`, `RoyalMail`,
 `Code11`, `Industrial2Of5`, `Matrix2Of5`, `Code32`, `Postnet`, `Planet`, `OneCode`, `Kix`,
-`AusPost`, `Patch`.
+`AusPost`, `Patch`, `Rmqr`, `HanXin`, `GridMatrix`, `Mailmark`, `JapanPost`, `Fim`, `Telepen`,
+`PharmacodeTwoTrack`, `Ean2`, `Ean5`. `SYMBOLOGY_NAMES` (also re-exported by the facade) lists
+all 60 canonical names in catalog order.
 
 Resolve a string name with `symbolgen::resolve_symbology("gs1-128composite")` or
 `SymbologyId::from_name("datamatrixrectangular")`. The canonical name, Rust variant, C
@@ -104,6 +106,12 @@ MRZ datasets (`symbolgen_synth::mrz::MrzDataset`) and tax-stamp scenes
 | `encode_request_value / encode_request_json` | Encode from a JSON `Value` or string. |
 | `render_request_rgba / render_request_png / render_request_svg` | Encode and render from a flat JSON request string. |
 | `module_matrix_json(&str) -> Result<ModuleMatrix, String>` | Core module matrix from a flat JSON request. |
+| `template_png / template_pdf / template_meta` | Render a document template from a JSON request string (see [templates.md](templates.md)). |
+| `template_catalog / template_catalog_json` | Template ids and descriptions. |
+| `mark_png / mark_pdf / mark_meta` | Render a non-barcode mark from a JSON request string (see [marks.md](marks.md)). |
+| `mark_catalog / mark_catalog_json` | Mark ids and descriptions. |
+| `art_qr_png / art_qr_meta` | Render a stylised art QR and return its scannability report JSON (`render_art_qr`, `render_art_qr_json`, `render_art_qr_with_logo` and `ArtQrOptions` are re-exported as well). |
+| `render_template / render_mark` | Direct Rust entry points returning `TemplateOutput` / `MarkOutput` (RGBA image, `pdf` bytes, `meta` JSON, `png()` helper). |
 
 `EncodeResult<T>` is `Result<T, EncodeError>`. `EncodeError` implements `Display` and
 `std::error::Error` and distinguishes empty input, invalid length, invalid character, invalid
@@ -117,10 +125,14 @@ Unknown JSON fields are ignored. The most used fields:
 | Field | JSON key(s) | Purpose |
 | --- | --- | --- |
 | `ec_level` | `ecLevel` | QR/Micro QR letter (`L`/`M`/`Q`/`H`), PDF417/MicroPDF417 numeric level `0..8`, Aztec percentage `5..95`. Accepts string or number. |
-| `version` | `version` | QR version `1..40` or Data Matrix size (`"16x16"`). |
-| `mask` | `mask` | QR mask `0..7`. |
+| `version` | `version` | QR version `1..40`; Data Matrix size (`"16x16"`); rMQR size name (`"R11x27"`) or index `1..32`; Han Xin `1..84`; Grid Matrix `1..13`; Mailmark `7`/`9`/`29` or `24x24`/`32x32`/`16x48`. |
+| `mask` | `mask` | QR mask `0..7`; Han Xin mask `0..3`. |
 | `format` | `format` | Data Matrix `square`/`rectangle`; Aztec `full`/`compact`/`rune`. |
-| `mode` | `mode` | QR mode (`auto`, `numeric`, `alphanumeric`, `byte`) or MaxiCode mode `2..6`. |
+| `mode` | `mode` | QR mode (`auto`, `numeric`, `alphanumeric`, `byte`, `kanji`) or MaxiCode mode `2..6`; Telepen `compressed`/`numeric`. |
+| `addon` | `addon` | EAN-2 or EAN-5 supplemental add-on appended to `ean13`, `ean8`, `upca` or `upce` (the `addon` segment is added to the symbol and HRI as `base+addon`). |
+| `truncated` | `truncated` | PDF417 compact (truncated) symbol without right row indicators and with single-module stops. |
+| `macro_segment_index`, `macro_file_id`, `macro_last`, `macro_segment_count` | `macroSegmentIndex`, `macroFileId`, `macroLast`, `macroSegmentCount` | Macro PDF417 control block (928/923/922 codewords); `macroSegmentCount` is only valid with `macroLast`. |
+| `structured_append` | `structuredAppend` | QR Structured Append header `{ "index": 0, "total": 2, "parity": 90 }`; use `structured_append_parity(&[&str])` to compute XOR parity. Cannot be combined with GS1/FNC1 mode. |
 | `max_auto_byte_version` | `maxAutoByteVersion` | Upper bound for automatic QR version selection. |
 | `columns`, `rows` | `columns`, `rows` | Fixed dimensions for PDF417, DotCode, Data Matrix, stacked variants. |
 | `row_mult` | `rowMult` | PDF417 row height multiplier. |
@@ -200,7 +212,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Function | Returns |
 | --- | --- |
-| `build_payload(profile, &fields) -> Result<String, String>` | Canonical payload text (profile accepted: `gs1`, `gs1dl`, `aamva`, `bcbp`, `emv`, `vin`, `mrz`, `taxstamp`, `vcard`). |
+| `build_payload(profile, &fields) -> Result<String, String>` | Canonical payload text (profile accepted: `gs1`, `gs1dl`, `aamva`, `bcbp`, `emv`, `vin`, `mrz`, `taxstamp`, `vcard`, `ndef`, `hibcc`, `isbt128`, `uic9183`). |
 | `validate_payload(profile, &fields) -> Value` | `{ ok, issues[], normalizedFields, canonicalPayload }` plus profile-specific extras such as `analysis` (VIN) or `checkDigits` (MRZ). |
 | `parse_payload(profile, raw) -> Value` | Parsed fields and checksum verdicts. `profile` may be `"auto"`. |
 | `apply_fix(&fields, &fix) -> Value` | Updated fields after a `replaceValue`, `setVin` or `setField` fix descriptor. |
@@ -208,4 +220,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `list_profiles() -> Value` | Profile metadata with descriptions and suggested symbologies. |
 
 Field names and examples for every profile are documented in
-[Payload profiles](payload-profiles.md).
+[Payload profiles](payload-profiles.md). Batch C adds `ndef` (NFC NDEF messages), `hibcc`,
+`isbt128` and `uic9183` (UIC 918.3 rail tickets), plus advanced GS1 Digital Link decomposition
+(`gs1::parse_digital_link_uri`, the `digitalLink` object of `gs1::parse`) and `Art QR`
+(`symbolgen_render::art_qr`).
+
+## Templates, marks, PDF and art QR
+
+```rust
+use symbolgen_render::templates::render_template;
+use symbolgen_render::marks::render_mark;
+use symbolgen_render::art_qr::{render_art_qr, ArtQrOptions};
+
+let label = render_template("gs1_shipping_label", &serde_json::json!({
+    "fields": { "sscc": "109506000000000017" }
+}))?;
+std::fs::write("label.png", label.png()?)?;
+std::fs::write("label.pdf", &label.pdf)?;             // vector PDF 1.4
+
+let sheet = render_mark("omr", &serde_json::json!({ "fields": { "questions": 12 } }))?;
+let art = render_art_qr("https://example.com", &ArtQrOptions::default())?;
+assert_eq!(art.report["scannable"], true);             // contrast / quiet-zone / logo verdicts
+
+// Or use the facade JSON helpers shared with C, WASM and CLI:
+let png = symbolgen::template_png("bare_symbol", r#"{"fields":{"symbology":"qrcode","text":"HELLO"}}"#)?;
+let meta = symbolgen::art_qr_meta(r#"{"text":"https://example.com"}"#)?;
+```
+
+- `template_catalog()` / `mark_catalog()` return `Value::Array` entries
+  `{ id, description }`; `TEMPLATE_NAMES` / `MARK_NAMES` hold the same ids.
+- `render_template_with_logo(name, request, Some(&RgbaImage))` overlays a logo on `bare_symbol`
+  after checking the QR/Data Matrix error-correction budget (`logo::evaluate_logo_budget`), and
+  `render_art_qr_with_logo(text, &ArtQrOptions, Some(&logo))` does the same for art QR.
+- `mrz_layout` exposes the ICAO 9303 pitch/line-height constants and MRZ band helpers;
+  `canvas::Canvas` and `pdf::PdfDocument` are the underlying drawing primitives.
+- See [templates.md](templates.md) and [marks.md](marks.md) for the full catalogs.
