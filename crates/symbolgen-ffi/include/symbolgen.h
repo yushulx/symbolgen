@@ -19,6 +19,13 @@ typedef struct SymbolGenRgba {
 } SymbolGenRgba;
 
 /**
+ * Opaque handle for a synth dataset session (barcode or MRZ).
+ */
+typedef struct SymbolGenSynthSession {
+  uint8_t _private[0];
+} SymbolGenSynthSession;
+
+/**
  * Returns the thread-local error message from the last failed call (free with `symbolgen_free_string`).
  */
 char *symbolgen_last_error(void);
@@ -103,6 +110,139 @@ char *symbolgen_payload_expected(const char *profile, const char *fields_json);
  */
 char *symbolgen_payload_profiles(void);
 
+/**
+ * Returns the synth bindings version string.
+ */
+char *symbolgen_synth_version(void);
+
+/**
+ * Returns the built-in background names as a JSON array.
+ */
+char *symbolgen_synth_barcode_backgrounds(void);
+
+/**
+ * Opens a barcode dataset session; returns null on error (see `symbolgen_last_error`).
+ */
+struct SymbolGenSynthSession *symbolgen_synth_barcode_open(const char *spec_json);
+
+/**
+ * Number of samples in a barcode dataset session.
+ */
+uint32_t symbolgen_synth_barcode_count(struct SymbolGenSynthSession *session);
+
+/**
+ * Registers compressed PNG/WebP bytes for one background name.
+ */
+int32_t symbolgen_synth_barcode_add_background(struct SymbolGenSynthSession *session,
+                                               const char *name,
+                                               const uint8_t *data,
+                                               uintptr_t len);
+
+/**
+ * Returns `{ seedHash, spec }` for a barcode dataset session as JSON.
+ */
+char *symbolgen_synth_barcode_seed_json(struct SymbolGenSynthSession *session);
+
+/**
+ * Generates (or returns the cached) sample metadata as JSON.
+ */
+char *symbolgen_synth_barcode_sample_meta(struct SymbolGenSynthSession *session, uint32_t index);
+
+/**
+ * Generates one sample and writes its PNG bytes to `out`.
+ */
+int32_t symbolgen_synth_barcode_sample_png(struct SymbolGenSynthSession *session,
+                                           uint32_t index,
+                                           struct SymbolGenBuffer *out);
+
+/**
+ * Imports a sample produced by another session (for example a Web Worker).
+ */
+int32_t symbolgen_synth_barcode_import_sample(struct SymbolGenSynthSession *session,
+                                              uint32_t index,
+                                              const char *meta_json,
+                                              const uint8_t *png_data,
+                                              uintptr_t png_len);
+
+/**
+ * Returns the `barcode-benchmark/1.0` annotations object as JSON.
+ */
+char *symbolgen_synth_barcode_annotations(struct SymbolGenSynthSession *session);
+
+/**
+ * Writes the STORE-only ZIP archive of a barcode dataset session to `out`.
+ */
+int32_t symbolgen_synth_barcode_zip(struct SymbolGenSynthSession *session,
+                                    struct SymbolGenBuffer *out);
+
+/**
+ * Releases a barcode dataset session.
+ */
+void symbolgen_synth_barcode_close(struct SymbolGenSynthSession *session);
+
+/**
+ * Opens an MRZ dataset session; returns null on error (see `symbolgen_last_error`).
+ */
+struct SymbolGenSynthSession *symbolgen_synth_mrz_open(const char *spec_json);
+
+/**
+ * Number of samples in an MRZ dataset session.
+ */
+uint32_t symbolgen_synth_mrz_count(struct SymbolGenSynthSession *session);
+
+/**
+ * Returns `{ seedHash }` for an MRZ dataset session as JSON.
+ */
+char *symbolgen_synth_mrz_seed_json(struct SymbolGenSynthSession *session);
+
+/**
+ * Returns the identity, MRZ text and page geometry plan for sample `index`.
+ */
+char *symbolgen_synth_mrz_plan(struct SymbolGenSynthSession *session, uint32_t index);
+
+/**
+ * Applies the degradation pipeline to a rendered RGBA page and returns sample JSON.
+ */
+char *symbolgen_synth_mrz_render_sample(struct SymbolGenSynthSession *session,
+                                        uint32_t index,
+                                        const uint8_t *rgba,
+                                        uintptr_t rgba_len,
+                                        uint32_t width,
+                                        uint32_t height,
+                                        const char *mrz_rect_json);
+
+/**
+ * Writes the PNG bytes of an MRZ sample to `out`.
+ */
+int32_t symbolgen_synth_mrz_sample_png(struct SymbolGenSynthSession *session,
+                                       uint32_t index,
+                                       struct SymbolGenBuffer *out);
+
+/**
+ * Returns the MRZ benchmark annotations object as JSON.
+ */
+char *symbolgen_synth_mrz_annotations(struct SymbolGenSynthSession *session);
+
+/**
+ * Writes the STORE-only ZIP archive of an MRZ dataset session to `out`.
+ */
+int32_t symbolgen_synth_mrz_zip(struct SymbolGenSynthSession *session, struct SymbolGenBuffer *out);
+
+/**
+ * Releases an MRZ dataset session.
+ */
+void symbolgen_synth_mrz_close(struct SymbolGenSynthSession *session);
+
+/**
+ * Renders one tax-stamp scene; returns the metadata JSON and writes PNG bytes to `out_png`.
+ */
+char *symbolgen_synth_taxstamp_render(const char *request_json,
+                                      const uint8_t *background_data,
+                                      uintptr_t background_len,
+                                      const uint8_t *symbol_png,
+                                      uintptr_t symbol_len,
+                                      struct SymbolGenBuffer *out_png);
+
 
 /* Canonical symbology identifiers accepted by the `symbology` field. */
 #define SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"
@@ -129,6 +269,7 @@ char *symbolgen_payload_profiles(void);
 #define SYMBOLGEN_SYMBOLOGY_CODE128C "code128c"
 #define SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"
 #define SYMBOLGEN_SYMBOLOGY_GS1_128COMPOSITE "gs1-128composite"
+#define SYMBOLGEN_SYMBOLOGY_GS1COMPOSITE "gs1composite"
 #define SYMBOLGEN_SYMBOLOGY_CODE39 "code39"
 #define SYMBOLGEN_SYMBOLOGY_CODE93 "code93"
 #define SYMBOLGEN_SYMBOLOGY_RATIONALIZEDCODABAR "rationalizedCodabar"
@@ -154,5 +295,5 @@ char *symbolgen_payload_profiles(void);
 #define SYMBOLGEN_SYMBOLOGY_KIX "kix"
 #define SYMBOLGEN_SYMBOLOGY_AUSPOST "auspost"
 #define SYMBOLGEN_SYMBOLOGY_PATCH "patch"
-#define SYMBOLGEN_SYMBOLOGY_COUNT 49
+#define SYMBOLGEN_SYMBOLOGY_COUNT 50
 #endif  /* SYMBOLGEN_H */

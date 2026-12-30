@@ -1152,15 +1152,20 @@ pub fn encode_qr_rich(
             cells,
         );
     }
-    for cw_idx in 0..structure.total_codewords {
-        let mut cells = Vec::new();
-        for r in 0..size {
-            for c in 0..size {
-                if placement[r][c] == Some(cw_idx) {
-                    cells.push([r, c]);
+    /* Bucket every placed module by codeword index in one pass; walking the
+    whole matrix once per codeword would be quadratic in the symbol size. */
+    let mut cells_by_cw: Vec<Vec<[usize; 2]>> = vec![Vec::new(); structure.total_codewords];
+    for r in 0..size {
+        for c in 0..size {
+            if let Some(cw_idx) = placement[r][c] {
+                if let Some(bucket) = cells_by_cw.get_mut(cw_idx) {
+                    bucket.push([r, c]);
                 }
             }
         }
+    }
+    for cw_idx in 0..structure.total_codewords {
+        let cells = std::mem::take(&mut cells_by_cw[cw_idx]);
         let is_data = cw_idx < structure.data_codewords;
         add_comp(
             &mut components,
@@ -1322,6 +1327,7 @@ pub fn encode_qr_symbol(
                     .map(|cell| cell[0] * q.size + cell[1])
                     .collect(),
                 cells: c.cells.clone(),
+                text: None,
             }
         })
         .collect();

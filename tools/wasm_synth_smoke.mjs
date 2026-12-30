@@ -67,7 +67,8 @@ const barcodeSpec = {
 };
 const barcode = new wb.SynthBarcodeSession(JSON.stringify(barcodeSpec));
 assert(barcode.count() === 1, 'barcode count');
-const barcodeMeta = JSON.parse(barcode.sample_meta_json(0));
+const barcodeMetaText = barcode.sample_meta_json(0);
+const barcodeMeta = JSON.parse(barcodeMetaText);
 assert(barcodeMeta.barcodes.length === 1, 'barcode meta count');
 assert(barcodeMeta.barcodes[0].format === 'QR_CODE', 'barcode format');
 assert(typeof barcodeMeta.pixelsPerModule === 'number' && barcodeMeta.pixelsPerModule > 0, 'pixelsPerModule');
@@ -80,6 +81,14 @@ assert(barcodeAnnotation.images[0].barcodes[0].text === barcodeMeta.barcodes[0].
 assert(barcodeAnnotation.images[0].barcodes[0].points.length === 4, 'barcode quad');
 const barcodeZip = barcode.build_zip();
 assert(barcodeZip[0] === 0x50 && barcodeZip[1] === 0x4b && barcodeZip[2] === 3 && barcodeZip[3] === 4, 'barcode ZIP header');
+
+// A second session importing the rendered sample must reuse it verbatim.
+const imported = new wb.SynthBarcodeSession(JSON.stringify(barcodeSpec));
+imported.import_sample(0, barcodeMetaText, barcodePng);
+assert(imported.sample_png(0).length === barcodePng.length, 'imported PNG length');
+assert(imported.annotations_json() === barcode.annotations_json(), 'imported annotations');
+assert(imported.build_zip().length === barcodeZip.length, 'imported ZIP length');
+imported.free();
 barcode.free();
 
 // ---- MRZ dataset -----------------------------------------------------------

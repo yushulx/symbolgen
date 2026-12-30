@@ -36,6 +36,7 @@ pub fn list_profiles() -> Value {
                             "gs1qrcode",
                             "gs1dotcode",
                             "gs1-128composite",
+                            "gs1composite",
                         ],
                     ),
                     "aamva" => (
@@ -322,6 +323,8 @@ pub fn parse_payload(profile: &str, raw: &str) -> Value {
     let p = if p == "auto" || p.is_empty() {
         if raw.starts_with("BEGIN:VCARD") {
             "vcard"
+        } else if emv::looks_like_cpm(raw) {
+            "emv"
         } else if raw.starts_with("http://") || raw.starts_with("https://") {
             "gs1dl"
         } else if raw.contains('\u{1e}') && raw.starts_with("@\n") {
@@ -360,7 +363,7 @@ pub fn parse_payload(profile: &str, raw: &str) -> Value {
                 json!({"profile": "raw", "text": raw, "fields": {"text": raw}})
             }
         }
-        "taxstamp" => taxstamp::parse("auto", raw),
+        "taxstamp" => taxstamp::parse(raw, &json!({})),
         "vcard" => vcard::parse(raw),
         other => json!({"errors": [format!("Unknown payload profile: {other}")]}),
     }
@@ -430,7 +433,7 @@ pub fn expected_fields(profile: &str, fields: &Value) -> Value {
                 .get("profile")
                 .and_then(|v| v.as_str())
                 .unwrap_or("synthetic");
-            taxstamp::expected_fields(sub, fields)
+            taxstamp::expected_fields(sub, fields, &json!({}))
         }
         "vin" => {
             let standard = fields

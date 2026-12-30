@@ -1,0 +1,66 @@
+{
+  "name": "symbolgen",
+  "version": "0.2.0",
+  "description": "Pure-Rust barcode, MRZ and machine-readable mark generator compiled to WebAssembly (SymbolGen)",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/yushulx/symbolgen#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yushulx/symbolgen.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yushulx/symbolgen/issues"
+  },
+  "keywords": [
+    "barcode",
+    "qrcode",
+    "datamatrix",
+    "pdf417",
+    "mrz",
+    "gs1",
+    "aamva",
+    "emv",
+    "wasm",
+    "symbolgen"
+  ],
+  "type": "module",
+  "main": "./symbolgen.mjs",
+  "module": "./symbolgen.mjs",
+  "types": "./symbolgen.d.ts",
+  "exports": {
+    ".": {
+      "types": "./symbolgen.d.ts",
+      "import": "./symbolgen.mjs",
+      "default": "./symbolgen.mjs"
+    },
+    "./wasm": {
+      "types": "./symbolgen.d.ts",
+      "import": "./symbolgen.js"
+    },
+    "./global": "./symbolgen-global.js",
+    "./synth": "./symbolgen-synth-global.js",
+    "./symbolgen_bg.wasm": "./symbolgen_bg.wasm",
+    "./symbolgen_synth_bg.wasm": "./symbolgen_synth_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "symbolgen.js",
+    "symbolgen.mjs",
+    "symbolgen-global.js",
+    "symbolgen_glue.js",
+    "symbolgen.d.ts",
+    "symbolgen_bg.wasm",
+    "symbolgen_bg.wasm.d.ts",
+    "symbolgen-synth-global.js",
+    "symbolgen_synth_glue.js",
+    "symbolgen_synth.d.ts",
+    "symbolgen_synth_bg.wasm",
+    "symbolgen_synth_bg.wasm.d.ts"
+  ],
+  "sideEffects": [
+    "./symbolgen-global.js",
+    "./symbolgen-synth-global.js",
+    "./symbolgen_glue.js",
+    "./symbolgen_synth_glue.js"
+  ]
+}

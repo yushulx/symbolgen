@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Symbology identifiers
 
-`SymbologyId` is a Serde enum with lowercase names for the 49 supported symbologies:
+`SymbologyId` is a Serde enum with lowercase names for the 50 supported symbologies:
 `QrCode`, `Gs1QrCode`, `Gs1QrDigitalLink`, `MicroQrCode`, `DataMatrix`, `Gs1DataMatrix`,
 `Gs1DmDigitalLink`, `DataMatrixRectangular`, `Pdf417`, `MicroPdf417`, `Aztec`, `MaxiCode`,
 `DotCode`, `Gs1DotCode`, `Ean13`, `Ean8`, `UpcA`, `UpcE`, `Code128`, `Code128A`, `Code128B`,

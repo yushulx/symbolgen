@@ -1,0 +1,32 @@
+SymbolGen
+Copyright (c) 2026 SymbolGen contributors
+
+This project is licensed under either of
+
+ * Apache License, Version 2.0 (LICENSE-APACHE or http://www.apache.org/licenses/LICENSE-2.0)
+ * MIT license (LICENSE-MIT or http://opensource.org/licenses/MIT)
+
+at your option. All source code, comments and documentation are written in English.
+
+Third-party notices
+-------------------
+
+1. Barcode Writer in Pure PostScript / bwip-js (MIT License)
+   Copyright (c) 2004-2026 Terry Burton
+   Copyright (c) 2011-2026 Mark Warren
+   Portions of the encoder logic and normative pattern tables for Data Matrix
+   (ECC200, rectangular and DMRE), Aztec Code (full-range, compact and rune),
+   GS1 DataBar (Omnidirectional, Truncated, Stacked, Stacked Omnidirectional,
+   Limited, Expanded, Expanded Stacked), DotCode, MaxiCode, Micro QR Code,
+   MicroPDF417, GS1-128 Composite, Pharmacode, postal codes (POSTNET, PLANET,
+   Royal Mail, KIX, Australia Post, USPS OneCode), Code 11, Code 32, 2 of 5
+   variants, ITF-14 and related GS1 FNC1 processing were implemented with
+   reference to BWIPP / bwip-js.
+   The full MIT license text is included in LICENSES/BWIPP-MIT.txt.
+
+Normative standards tables (ISO/IEC 15417, 15420, 15438, 16022, 18004, 24724,
+ISO/IEC 15424 AIM symbology identifiers, ISO 3166 / ICAO Doc 9303, AAMVA DL/ID
+Card Design Standard, IATA Resolution 792, EMVCo QR Code Specification) are
+factual data from their respective published specifications. AAMVA, IATA, GS1,
+EMVCo and ICAO are trademarks of their respective owners; SymbolGen is an
+independent open-source implementation for scanner testing and development.

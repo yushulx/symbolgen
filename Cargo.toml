@@ -33,7 +33,7 @@ same_item_push = "allow"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 thiserror = "2"
 p256 = { version = "0.14", features = ["ecdsa", "std"] }
 sha2 = "0.10"

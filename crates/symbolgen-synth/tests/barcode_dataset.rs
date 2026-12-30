@@ -95,3 +95,23 @@ fn barcode_dataset_clean_qr_is_readable_by_structure() {
     assert!(ann["images"][0]["degradations"]["module"].is_i64());
     assert_eq!(ann["images"][0]["degradations"]["module"], 3);
 }
+
+#[test]
+fn imported_samples_feed_annotations_and_zip() {
+    let spec = easy_spec();
+    let mut worker = BarcodeDataset::from_json(&spec).unwrap();
+    let meta = worker.sample_meta_json(0).unwrap();
+    let png = worker.sample_png(0).unwrap();
+
+    let mut main = BarcodeDataset::from_json(&spec).unwrap();
+    main.import_sample(0, &meta, png.clone()).unwrap();
+    let mut reference = BarcodeDataset::from_json(&spec).unwrap();
+    assert_eq!(
+        reference.annotations_json().unwrap(),
+        main.annotations_json().unwrap()
+    );
+    assert_eq!(reference.build_zip().unwrap(), main.build_zip().unwrap());
+    assert_eq!(main.sample_png(0).unwrap(), png);
+    assert!(main.import_sample(5, &meta, png.clone()).is_err());
+    assert!(main.import_sample(0, "{}", png).is_err());
+}

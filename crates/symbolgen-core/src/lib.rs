@@ -43,6 +43,7 @@ pub fn encode_with_options(
         SymbologyId::Gs1_128Composite => {
             encoders::gs1composite::encode_gs1_128_composite(text, opts)
         }
+        SymbologyId::Gs1Composite => encoders::gs1composite::encode_gs1_composite(text, opts),
         SymbologyId::Patch => encoders::patch::encode_patch_code(text, opts),
         SymbologyId::DataMatrix
         | SymbologyId::Gs1DataMatrix

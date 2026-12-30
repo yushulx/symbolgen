@@ -199,7 +199,7 @@ symbolgen payload fix -f '{"vin":"1HGCM82643A004352"}' -x '{"action":"setVin","v
 
 ## `symbolgen symbologies`
 
-Prints the 49 supported symbology names, one per line:
+Prints the 50 supported symbology names, one per line:
 
 ```text
 qrcode

@@ -890,6 +890,7 @@ fn build_micropdf417_symbol(
         group: SegmentGroup::Data,
         runs: Vec::new(),
         cells: Vec::new(),
+        text: None,
     }];
 
     let core = MicroCcCore {

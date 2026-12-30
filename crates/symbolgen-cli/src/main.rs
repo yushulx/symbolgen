@@ -237,6 +237,7 @@ fn run() -> Result<(), String> {
                 "code128c",
                 "gs1-128",
                 "gs1-128composite",
+                "gs1composite",
                 "code39",
                 "code93",
                 "rationalizedCodabar",

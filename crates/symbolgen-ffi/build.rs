@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 /// Canonical symbology identifiers exposed as `SYMBOLGEN_SYMBOLOGY_*` macros.
-const SYMBOLOGY_IDS: [&str; 49] = [
+const SYMBOLOGY_IDS: [&str; 50] = [
     "qrcode",
     "gs1qrcode",
     "gs1dlqrcode",
@@ -26,6 +26,7 @@ const SYMBOLOGY_IDS: [&str; 49] = [
     "code128c",
     "gs1-128",
     "gs1-128composite",
+    "gs1composite",
     "code39",
     "code93",
     "rationalizedCodabar",

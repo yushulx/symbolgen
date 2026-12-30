@@ -41,17 +41,57 @@ fn make_linear_symbol(
     }
 }
 
-fn linear_segments_from_runs(runs: &[u16], label_prefix: &str) -> Vec<Segment> {
-    // Provide a compact structural segment describing the full symbol bars/spaces plus guard zones
-    let all_runs: Vec<usize> = (0..runs.len()).collect();
-    vec![Segment {
-        id: "linear-body".into(),
-        label: label_prefix.to_string(),
-        role: SegmentRole::Data,
-        group: SegmentGroup::Data,
-        runs: all_runs,
+fn segment(
+    id: impl Into<String>,
+    label: impl Into<String>,
+    role: SegmentRole,
+    group: SegmentGroup,
+    runs: std::ops::Range<usize>,
+    text: Option<String>,
+) -> Segment {
+    Segment {
+        id: id.into(),
+        label: label.into(),
+        role,
+        group,
+        runs: runs.collect(),
         cells: Vec::new(),
-    }]
+        text,
+    }
+}
+
+fn linear_segments_from_runs(runs: &[u16], label_prefix: &str) -> Vec<Segment> {
+    // Fallback for symbologies without a per-character breakdown: one segment spanning the whole body.
+    vec![segment(
+        "linear-body",
+        label_prefix,
+        SegmentRole::Data,
+        SegmentGroup::Data,
+        0..runs.len(),
+        None,
+    )]
+}
+
+/// Maps a module range `[start_module, end_module)` onto the run-index range covering it.
+fn run_range_for_modules(
+    runs: &[u16],
+    start_module: usize,
+    end_module: usize,
+) -> std::ops::Range<usize> {
+    let mut module = 0usize;
+    let mut first = None;
+    let mut last = 0usize;
+    for (i, &w) in runs.iter().enumerate() {
+        let next = module + w as usize;
+        if next > start_module && module < end_module {
+            if first.is_none() {
+                first = Some(i);
+            }
+            last = i + 1;
+        }
+        module = next;
+    }
+    first.unwrap_or(0)..last
 }
 
 /// Builds a 0/1 module vector from an alternating run width list starting with a bar.
@@ -508,6 +548,157 @@ pub fn code128_codewords(text: &str, forced: Option<char>, gs1: bool) -> EncodeR
     Ok(cw)
 }
 
+fn code128_data_text(set: C128Set, value: u8) -> String {
+    match set {
+        C128Set::C => format!("{value:02}"),
+        C128Set::B => char::from(value + 32).to_string(),
+        C128Set::A => {
+            let code = if value < 64 { value + 32 } else { value - 64 };
+            if (32..127).contains(&code) {
+                char::from(code).to_string()
+            } else {
+                format!("U+{code:04X}")
+            }
+        }
+    }
+}
+
+/// Control-code meaning of `value` in `set`, if it is not a data character.
+fn code128_control(set: C128Set, value: u8) -> Option<&'static str> {
+    match (set, value) {
+        (C128Set::A, 96) | (C128Set::B, 96) => Some("FNC3"),
+        (C128Set::A, 97) | (C128Set::B, 97) => Some("FNC2"),
+        (C128Set::A, 98) | (C128Set::B, 98) => Some("SHIFT"),
+        (C128Set::A, 99) | (C128Set::B, 99) => Some("Code C"),
+        (C128Set::A, 100) => Some("Code B"),
+        (C128Set::A, 101) => Some("FNC4"),
+        (C128Set::B, 100) => Some("FNC4"),
+        (C128Set::B, 101) => Some("Code A"),
+        (C128Set::C, 100) => Some("Code B"),
+        (C128Set::C, 101) => Some("Code A"),
+        (_, 102) => Some("FNC1"),
+        _ => None,
+    }
+}
+
+/// Splits the codeword stream of a Code 128 symbol into one structural segment per symbol character.
+fn code128_segments(cw: &[u8]) -> Vec<Segment> {
+    let mut out = Vec::new();
+    let Some(&start) = cw.first() else {
+        return out;
+    };
+    let mut set = match start {
+        103 => C128Set::A,
+        105 => C128Set::C,
+        _ => C128Set::B,
+    };
+    let set_name = |s: C128Set| match s {
+        C128Set::A => "A",
+        C128Set::B => "B",
+        C128Set::C => "C",
+    };
+    out.push(segment(
+        "start",
+        format!("Start {}", set_name(set)),
+        SegmentRole::Start,
+        SegmentGroup::Function,
+        0..6,
+        None,
+    ));
+    let mut run = 6usize;
+    let body_end = cw.len().saturating_sub(1);
+    let mut data_index = 0usize;
+    let mut shift_next = false;
+    for (i, &v) in cw.iter().enumerate().take(body_end).skip(1) {
+        let active = if shift_next {
+            match set {
+                C128Set::A => C128Set::B,
+                C128Set::B => C128Set::A,
+                C128Set::C => C128Set::C,
+            }
+        } else {
+            set
+        };
+        let control = if shift_next {
+            None
+        } else {
+            code128_control(active, v)
+        };
+        match control {
+            Some("SHIFT") => {
+                out.push(segment(
+                    format!("switch-{i}"),
+                    "Shift".to_string(),
+                    SegmentRole::Start,
+                    SegmentGroup::Header,
+                    run..run + 6,
+                    None,
+                ));
+                shift_next = true;
+            }
+            Some("Code A") | Some("Code B") | Some("Code C") => {
+                if control == Some("Code A") {
+                    set = C128Set::A;
+                } else if control == Some("Code B") {
+                    set = C128Set::B;
+                } else {
+                    set = C128Set::C;
+                }
+                out.push(segment(
+                    format!("switch-{i}"),
+                    control.unwrap_or("Code").to_string(),
+                    SegmentRole::Start,
+                    SegmentGroup::Header,
+                    run..run + 6,
+                    None,
+                ));
+            }
+            Some(fnc) => {
+                out.push(segment(
+                    format!("data-{i}"),
+                    fnc.to_string(),
+                    SegmentRole::Data,
+                    SegmentGroup::Data,
+                    run..run + 6,
+                    Some(fnc.to_string()),
+                ));
+            }
+            None => {
+                data_index += 1;
+                let display = code128_data_text(active, v);
+                out.push(segment(
+                    format!("data-{i}"),
+                    format!("Data {data_index} — \"{display}\""),
+                    SegmentRole::Data,
+                    SegmentGroup::Data,
+                    run..run + 6,
+                    Some(display),
+                ));
+                shift_next = false;
+            }
+        }
+        run += 6;
+    }
+    out.push(segment(
+        "check",
+        "Check symbol",
+        SegmentRole::CheckDigit,
+        SegmentGroup::Data,
+        run..run + 6,
+        None,
+    ));
+    run += 6;
+    out.push(segment(
+        "stop",
+        "Stop character",
+        SegmentRole::Stop,
+        SegmentGroup::Function,
+        run..run + 7,
+        None,
+    ));
+    out
+}
+
 pub fn encode_code128(sym: SymbologyId, text: &str, _opts: &EncodeOptions) -> EncodeResult<Symbol> {
     let gs1 = sym == SymbologyId::Gs1_128;
     let forced = match sym {
@@ -538,7 +729,7 @@ pub fn encode_code128(sym: SymbologyId, text: &str, _opts: &EncodeOptions) -> En
     } else {
         text.replace("^FNC1", "").replace('\u{1d}', " ")
     };
-    let segments = linear_segments_from_runs(&runs, "Code 128 symbol codewords");
+    let segments = code128_segments(&cw);
     Ok(make_linear_symbol(sym, runs, hri, segments))
 }
 
@@ -647,14 +838,70 @@ pub fn encode_code39(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> {
         }
         runs.push(1); // inter-character narrow space
     };
+    let mut segments: Vec<Segment> = Vec::new();
+    let mut run = 0usize;
     push_char('*', &mut runs);
-    for ch in encoded.chars() {
+    segments.push(segment(
+        "start",
+        "Start character \"*\"",
+        SegmentRole::Start,
+        SegmentGroup::Function,
+        run..run + 9,
+        Some("*".to_string()),
+    ));
+    run += 9;
+    segments.push(segment(
+        "gap-start",
+        "Inter-character gap",
+        SegmentRole::Data,
+        SegmentGroup::Data,
+        run..run + 1,
+        None,
+    ));
+    run += 1;
+    let body_chars: Vec<char> = encoded.chars().collect();
+    for (i, &ch) in body_chars.iter().enumerate() {
         push_char(ch, &mut runs);
+        let is_check = include_check && i + 1 == body_chars.len();
+        if is_check {
+            segments.push(segment(
+                "check",
+                format!("Check character \"{ch}\""),
+                SegmentRole::CheckDigit,
+                SegmentGroup::Data,
+                run..run + 9,
+                Some(ch.to_string()),
+            ));
+        } else {
+            segments.push(segment(
+                format!("data-{}", i + 1),
+                format!("Data {} — \"{ch}\"", i + 1),
+                SegmentRole::Data,
+                SegmentGroup::Data,
+                run..run + 9,
+                Some(ch.to_string()),
+            ));
+        }
+        run += 9;
+        segments.push(segment(
+            format!("gap-{}", i + 1),
+            "Inter-character gap",
+            SegmentRole::Data,
+            SegmentGroup::Data,
+            run..run + 1,
+            None,
+        ));
+        run += 1;
     }
     push_char('*', &mut runs);
-
-    let segments =
-        linear_segments_from_runs(&runs, "Code 39 characters (start, data, check, stop)");
+    segments.push(segment(
+        "stop",
+        "Stop character \"*\"",
+        SegmentRole::Stop,
+        SegmentGroup::Function,
+        run..run + 10,
+        Some("*".to_string()),
+    ));
     Ok(make_linear_symbol(
         SymbologyId::Code39,
         runs,
@@ -961,8 +1208,81 @@ pub fn encode_ean_upc(sym: SymbologyId, text: &str) -> EncodeResult<Symbol> {
         }
     };
     let runs = modules_to_runs(&bits);
-    let segments = linear_segments_from_runs(&runs, "UPC/EAN bars and guards");
+    let segments = match sym {
+        SymbologyId::Ean13 | SymbologyId::UpcA => vec![
+            guard_segment("guard-start", "Start guard", &runs, 0, 3),
+            segment(
+                "left-half",
+                "Left half — digits 2 to 7",
+                SegmentRole::Data,
+                SegmentGroup::Data,
+                run_range_for_modules(&runs, 3, 45),
+                None,
+            ),
+            guard_segment("guard-centre", "Centre guard", &runs, 45, 50),
+            segment(
+                "right-half",
+                "Right half — digits 8 to 13",
+                SegmentRole::Data,
+                SegmentGroup::Data,
+                run_range_for_modules(&runs, 50, 92),
+                None,
+            ),
+            guard_segment("guard-end", "End guard", &runs, 92, 95),
+        ],
+        SymbologyId::Ean8 => vec![
+            guard_segment("guard-start", "Start guard", &runs, 0, 3),
+            segment(
+                "left-half",
+                "Left half — digits 1 to 4",
+                SegmentRole::Data,
+                SegmentGroup::Data,
+                run_range_for_modules(&runs, 3, 31),
+                None,
+            ),
+            guard_segment("guard-centre", "Centre guard", &runs, 31, 36),
+            segment(
+                "right-half",
+                "Right half — digits 5 to 8",
+                SegmentRole::Data,
+                SegmentGroup::Data,
+                run_range_for_modules(&runs, 36, 64),
+                None,
+            ),
+            guard_segment("guard-end", "End guard", &runs, 64, 67),
+        ],
+        SymbologyId::UpcE => vec![
+            guard_segment("guard-start", "Start guard", &runs, 0, 3),
+            segment(
+                "left-half",
+                "Data digits — number system and six digits",
+                SegmentRole::Data,
+                SegmentGroup::Data,
+                run_range_for_modules(&runs, 3, 45),
+                None,
+            ),
+            guard_segment("guard-end", "End guard", &runs, 45, 51),
+        ],
+        _ => linear_segments_from_runs(&runs, "UPC/EAN bars and guards"),
+    };
     Ok(make_linear_symbol(sym, runs, hri, segments))
+}
+
+fn guard_segment(
+    id: &str,
+    label: &str,
+    runs: &[u16],
+    start_module: usize,
+    end_module: usize,
+) -> Segment {
+    segment(
+        id,
+        label,
+        SegmentRole::Guard,
+        SegmentGroup::Function,
+        run_range_for_modules(runs, start_module, end_module),
+        None,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -1035,7 +1355,38 @@ pub fn encode_itf(sym: SymbologyId, text: &str, opts: &EncodeOptions) -> EncodeR
 
     let hri = s.clone();
     let _ = hri_suffix;
-    let segments = linear_segments_from_runs(&runs, "Interleaved 2 of 5 digit pairs");
+    let pair_count = digits.len() / 2;
+    let mut segments: Vec<Segment> = Vec::with_capacity(pair_count + 2);
+    segments.push(segment(
+        "start",
+        "Start pattern",
+        SegmentRole::Guard,
+        SegmentGroup::Function,
+        0..4,
+        None,
+    ));
+    for k in 0..pair_count {
+        let first = s.as_bytes()[2 * k] as char;
+        let second = s.as_bytes()[2 * k + 1] as char;
+        let run_start = 4 + k * 10;
+        segments.push(segment(
+            format!("pair-{}", k + 1),
+            format!("Digit pair {first}{second}"),
+            SegmentRole::Pair,
+            SegmentGroup::Data,
+            run_start..run_start + 10,
+            Some(format!("{first}{second}")),
+        ));
+    }
+    let stop_start = 4 + pair_count * 10;
+    segments.push(segment(
+        "stop",
+        "Stop pattern",
+        SegmentRole::Guard,
+        SegmentGroup::Function,
+        stop_start..runs.len(),
+        None,
+    ));
     Ok(make_linear_symbol(sym, runs, hri, segments))
 }
 

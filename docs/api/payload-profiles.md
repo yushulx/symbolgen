@@ -54,7 +54,7 @@ Supported profile identifiers: `gs1`, `gs1dl` (build only alias for a Digital Li
 ## `gs1`
 
 GS1 Application Identifier element strings and Digital Link URIs. Suggested carriers: `gs1-128`,
-`gs1datamatrix`, `gs1qrcode`, `gs1dotcode`, `gs1-128composite`.
+`gs1datamatrix`, `gs1qrcode`, `gs1dotcode`, `gs1-128composite`, `gs1composite`.
 
 Fields (shorthand keys) or explicit `elements: [{ "ai": "01", "value": "..." }]`:
 
@@ -113,12 +113,25 @@ Any key may also be given as its AAMVA data element code (`DCS`, `DAC`, ...). Th
 the `@\n\u001e\rANSI ` header, IIN, version, jurisdiction version, entry count, subfile designator
 (offset/length) and the `DL`/`ID` subfile.
 
+Additional subfiles can be appended with `subfiles` (or `additionalSubfiles`):
+`[{ "type": "ZV", "elements": [{ "code": "ZVZ", "value": "ABC123" }], "lines": ["ZCAEXTRA"] }]`.
+Entry counts, designator offsets and lengths are recomputed for every subfile. `injectErrors`
+applies deliberate faults to the finished payload for scanner robustness tests:
+`fieldValue` / `dropField` / `duplicateField` (with optional `subfile` index and `code`),
+`separator` / `terminator` (replace `\n` / `\r` with `character`), `truncate` (`chars`),
+`subfileLengthDelta` and `subfileOffsetDelta` (`index`, `delta`). Field rewrites refresh the whole
+designator table.
+
 ```bash
 symbolgen payload build -p aamva --fields '{"jurisdiction":"CA","lastName":"DOE","firstName":"JANE","birthDate":"01011990","expiryDate":"01012030"}'
 ```
 
 `parse_payload("aamva", raw)` returns `{ ok, header, iin, aamvaVersion, jurisdictionVersion,
-subfileCount, jurisdiction: { code, name, country }, subfiles[], fields, errors }`.
+subfileCount, subfileTypes, cardType, jurisdiction: { code, name, country }, subfiles[], fields,
+errors }`. The parser reports malformed entry counts, non-numeric or out-of-range designators and
+designator/body type mismatches. `validate_payload("aamva", fields)` performs field-level checks
+(card type, real calendar dates, sex/eye/hair colour code sets, USA/CAN country, per-field length
+limits, subfile count/types) and attaches a `fix` descriptor where a mechanical fix exists.
 
 ## `bcbp`
 
@@ -138,9 +151,16 @@ IATA Resolution 792 Bar Coded Boarding Pass. Suggested carriers: `pdf417`, `azte
 
 `validate_fields` reports human-readable problems for missing names, malformed codes, flight
 numbers, Julian dates and seats. `build_payload` returns the BCBP string. `parse_payload("bcbp", raw)`
-decodes the core fields and returns `{ ok, formatCode, legCount, passengerName, electronicTicket,
-legs[], checks, errors }`; each leg carries `pnr`, `from`, `to`, `carrier`, `flightNumber`,
-`julianDate`, `compartment`, `seat`, `sequence` and `passengerStatus`.
+runs the complete BCBP decoder: `{ ok, formatCode, raw, length, legCount, version, versionLabel,
+passengerName, surname, givenNames, electronicTicket, pnr, passengerStatus,
+passengerStatusLabel, unique, legs[], security, fields, allFields, checks[], warnings, errors,
+referenceYear }`. Every leg carries `pnr`, `from`, `to`, `carrier`, `flightNumber`,
+`julianDate`, `flightDate`, `compartment`, `compartmentLabel`, `seat`, `seatRaw`, `sequence`,
+`passengerStatus`, `blockSize`, `uniqueSize`, `repeatedSize`, `airlineUse`, airport city/name,
+carrier name and the ordered `fields[]` metadata (code, label, item, raw, offset, value, meaning).
+`checks[]` reports nine structural checks (`format`, `length`, `legs`, `version`, `airports`,
+`julian`, `seat`, `item6`, `security`); conditional and repeated-slot parsing follows IATA
+Resolution 792 item 4 and item 10.
 
 ```bash
 symbolgen payload build -p bcbp --fields '{"passengerName":"MUTHONI/SOFIA","pnr":"EXWWJR","legs":[{"from":"LHR","to":"ATL","carrier":"BA","flightNumber":"245","julianDate":"045","seat":"18A","sequence":"0025"}]}'
@@ -167,8 +187,28 @@ EMVCo Merchant-Presented Mode (MPM) payment QR payload with TLV encoding and CRC
 | `formatIndicator` | 00 | Always `01`; other values fail validation. |
 
 `build_payload("emv", fields)` always emits tag 00, the sorted tags and the CRC. `parse_payload`
-returns `{ payload, entries[], formatIndicator, pointOfInitiation, isDynamic, crcDeclared,
-crcComputed, crcValid, errors }`.
+returns `{ mode: "mpm", payload, entries[], formatIndicator, pointOfInitiation, isDynamic,
+crcDeclared, crcComputed, crcValid, errors }`. `symbolgen::payload::emv` also exposes
+`currency_name(code)` (ISO 4217 numeric → alphabetic), `mcc_note(code)` and `presets()`.
+
+### Consumer-Presented Mode (EMV QRCPS-CPM v1.0)
+
+Set `"mode": "cpm"` (or provide `applications`) to build a Base64 BER-TLV consumer-presented
+payload instead:
+
+| Field | Notes |
+| --- | --- |
+| `applications[]` | One or two application templates (`61`): `aid` (5–16 bytes, required), optional `label` (`50`), `pan` or `objects` with `5A` (PAN, BCD encoded), `track2` (`57`, hex), `objects: [{ tag, value, encoding }]` and `transparent` objects nested in `63`. |
+| `objects[]` | Extra objects inside the application template; `encoding` is `hex`, `ascii`, `utf8`, `bcd` or `auto`. |
+| `common` / `commonTransparent` / `otherTemplates` | Optional common data template (`62`), its transparent template (`64`) and additional top-level templates. |
+
+The payload starts with `85 05 "CPV01"`, is Base64-encoded per RFC 4648 and enforces the
+one-instance rule for non-repeatable templates and objects. `parse_payload` sniffs CPM payloads
+(`hQVDUFY…`), decodes BER-TLV and returns `{ mode: "cpm", payload, base64Valid, formatIndicator,
+valid, errors, payloadBytes, applications[] (aid, label, objects, tags, transparent), common,
+otherTemplates, entries[] }`; `payload.profiles` and `auto` detection route CPM payloads to
+`emv`. The official Annex B Example 1 and Example 2 round-trip byte for byte in
+`symbolgen-payload/tests/emv_cpm.rs`.
 
 ```bash
 symbolgen payload build -p emv --fields '{"pointOfInitiation":"12","merchantName":"Test Merchant","merchantCity":"Beijing","mcc":"5411","currency":"156","country":"CN","amount":"12.50","guid":"A0000000031010"}'
@@ -207,7 +247,11 @@ ICAO Doc 9303 Machine Readable Zone: TD1 (3×30), TD2 (2×36), TD3 (2×44), MRVA
 | `format` | `td1`, `td2`, `td3` (default), `mrva`, `mrvb`. |
 | `documentType` | Up to 2 characters; defaults to `P` (TD3), `I` (TD1/TD2), `V` (MRVA/MRVB). |
 | `issuingState`, `nationality` | Three-letter ICAO codes; common ISO alpha-3 codes such as `DEU` are normalised to `D`. |
-| `surname`, `givenNames` | Upper-cased and transliterated (Latin diacritics, common Cyrillic letters); unmappable characters become `<` with a warning. |
+| `surname`, `givenNames` | Upper-cased and transliterated with the full ICAO Doc 9303 Part 3 §6 tables (Latin diacritics and Cyrillic). Unmappable characters become `<` with a warning; CJK names require `nameTransliteration: "pinyin"` or `surnameLatin` / `givenNamesLatin`. |
+| `transliterationStyle` | `expanded` (default, e.g. `ä` → `AE`), `simple` (`A`) or `xxsuffix` (`ä` → `AE` with the five ambiguous letters `Ä/Å/Ö/Ü/Ñ` expanded per the XX convention). |
+| `cyrillicLanguage` | `russian` (default), `belarusian`, `bulgarian`, `serbian`, `ukrainian` or `macedonian`; selects the language-specific Cyrillic rows (including the Ukrainian first-character rules). |
+| `nameTransliteration` | `"pinyin"` (or `pinyin: true`) enables Hanyu Pinyin for Chinese names using the built-in common surname table (polyphonic surnames such as 单 → SHAN, 解 → XIE, 曾 → ZENG, 区 → OU are handled; a warning asks to verify other polyphonic characters). |
+| `surnameLatin`, `givenNamesLatin` | Explicit Latin overrides applied before transliteration (or `surnamePinyin` / `givenNamesPinyin` aliases). |
 | `documentNumber` | Up to 9 characters (TD1/TD2/TD3/MRVA/MRVB). |
 | `birthDate`, `expiryDate` | `YYMMDD`. |
 | `sex` | `M`, `F` or `<`. |
@@ -217,6 +261,10 @@ ICAO Doc 9303 Machine Readable Zone: TD1 (3×30), TD2 (2×36), TD3 (2×44), MRVA
 - `build_payload("mrz", fields)` returns the MRZ text (lines joined with `\n`).
 - `validate_payload("mrz", fields)` returns `{ ok, issues, canonicalPayload, normalizedFields, checkDigits }`;
   transliteration warnings use severity `warning`, check digit problems use severity `error`.
+  Unknown transliteration option values fall back to the defaults with a warning.
+- `symbolgen::payload::mrz` exposes `sanitize_mrz_field_with(input, &options)` taking
+  `TransliterationOptions { style, cyrillic, pinyin }`; `icao_latin_char` and
+  `icao_cyrillic_char` expose the individual table rows.
 - `parse_payload("mrz", raw)` returns `{ format, fields, checks, allChecksValid, errors }`.
 - MRZ is a printed OCR-B text zone, not a barcode symbology: `build_payload("mrz", fields)` returns
   the lines to print on a document (or pass to a 2D carrier if a barcode is wanted). For Rust, CLI,
@@ -230,27 +278,45 @@ symbolgen payload validate -p mrz --fields '{"format":"td3","issuingState":"UTO"
 
 ## `taxstamp`
 
-Excise tax-stamp profiles. Suggested carriers: `datamatrix`, `qrcode`, `dotcode`, `code128`,
-`gs1datamatrix`. Every result reports `authenticationStatus: "not_verified"`; the SDK never claims
-a stamp is authentic or tax paid.
+Excise tax-stamp profiles (synthetic TS1, GS1 element strings, GS1 Digital Link, EU 2018/574
+unit/aggregated identifiers, documented issuer layouts) with validation, automatic detection,
+random test data and expected scan fields. Suggested carriers: `datamatrix`, `qrcode`, `dotcode`,
+`code128`, `gs1datamatrix`, `gs1-128`, `gs1dlqrcode`. Every result reports
+`authenticationStatus: "not_verified"`; the SDK never claims a stamp is authentic or tax paid.
 
 Select the sub-profile with `fields.profile` (default `synthetic`):
 
 | Profile | Fields | Output |
 | --- | --- | --- |
-| `synthetic` | `ISS`, `SER`, `CAT`, `REF`, `NAME`, `LOT`, `DATE`, `TIME`, `CTY`, `MFR` | `TS1|KEY=VALUE|...` |
-| `gs1` | `gtin`, `productionDate`, `expiryDate`, `lot`, `serial` | GS1 element string with FNC1 separators; HRI and optional Digital Link |
-| `gs1dl` | `gtin`, `lot`, `serial`, optional `host` | GS1 Digital Link URI |
-| `eu-unit` | `issuerCode`, `serial`, `productCode`, `stampDate`, `stampHour` | EU unit UI (`YYMMDDhh` UTC timestamp) |
-| `eu-aggregated` | `issuerCode`, `serial`, `facilityCode`, `stampDate`, `stampHour` | EU aggregated UI |
+| `synthetic` | `ISS`, `SER`, `CAT`, `REF`, `NAME`, `LOT`, `DATE`, `TIME`, `CTY`, `MFR`, optional `X-*` custom fields | `TS1|KEY=VALUE|...` |
+| `gs1` | `gtin`, `sscc`, `productionDate`, `expiryDate`, `lot`, `serial`, `tpc` (AI 235), `internal` (AI 91) | GS1 element string with FNC1 separators; HRI and optional Digital Link |
+| `gs1dl` | `host`, `gtin`, `lot`, `serial`, `expiryDate`, `productionDate`, `tpc` | GS1 Digital Link URI (path qualifiers 22 → 10 → 21; AI 235 stands alone) |
+| `eu-unit` | `issuerCode`, `serial`, `productCode`, `stampDate`, `stampHour` | EU unit UI (`YYMMDDhh` UTC timestamp, max 50 characters) |
+| `eu-aggregated` | `issuerCode`, `serial`, `facilityCode`, `stampDate`, `stampHour` | EU aggregated UI (max 100 characters) |
 | `raw` | `text` | Custom raw text |
+| `ie-qcswsc`, `allexis-qcall` | — | Parsing-only documented issuer layouts (Ireland QCSWSC v2.04, Allexis QCALL, unit and aggregated levels) |
 
 - `build_payload("taxstamp", fields)` returns the payload string. The Rust function
-  `symbolgen::payload::taxstamp::build(profile, &fields)` returns the full builder object
+  `symbolgen::payload::taxstamp::build(profile, &fields)` returns
   `{ ok, profile, builder: { payload, encoderText, displayPayload, hri, digitalLink, timestamp }, authenticationStatus }`.
-- `parse_payload("taxstamp", raw)` with profile `auto` detects `synthetic`, `gs1`, `gs1dl`, EU
-  payloads (reported as `eu-unit-or-aggregated` with `ambiguous: true` because the two EU lengths
-  overlap) or `raw`.
+- `parse_payload("taxstamp", raw)` returns the full model result:
+  `{ symbology, profile, profileName, profileVersion, rawPayload, displayPayload, parseStatus,
+  fields[], values, unknown, parseStatus, validationErrors[], warnings[], authenticationStatus,
+  synthetic, candidates[], hri, digitalLink, detectedProfile, profileForced }`. Automatic
+  detection scores every candidate, reports its reason and refuses to guess
+  (`parseStatus: "ambiguous"`, `profile: "unknown"`) when two profiles are within 15 confidence
+  points; EU payloads also list the aggregated-level reading as a candidate.
+- `validate_payload("taxstamp", fields)` validates the selected profile's fields (patterns, GS1
+  CSET 82, GTIN/SSCC check digits, dates/times/markets, EU length caps, custom `X-` keys).
+- Rust helpers: `taxstamp::{profiles, validate_values, encode, detect, parse, defaults,
+  random_values, expected_fields, is_digital_link, read_yymmddhh, gs1_to_digital_link,
+  gtin14_from_base, sscc18_from_base}`. `encode(profile, values, symbology, render)` returns
+  `{ ok, profile, symbology, payload, displayPayload, hri, digitalLink, encoder, errors, warnings }`;
+  `encoder` carries `symbology`, `text`, `scale`, `paddingwidth`, `paddingheight`, `barcolor`,
+  `backgroundcolor` and, where applicable, `rotate`, `ecLevel`, `rows`/`columns` or `includetext`.
+  `parse(raw, options)` accepts `profileId`, `format`, `issuerCodeLength`, `productCodeLength` and
+  `facilityCodeLength`; `expected_fields(profile, values, layout)` returns the independent
+  ground-truth field list `[{ id, label, value }]`.
 
 ```bash
 symbolgen payload build -p taxstamp --fields '{"profile":"eu-unit","issuerCode":"TESTEU","serial":"TST000001","productCode":"42Gf","stampDate":"2026-03-07","stampHour":"14"}'

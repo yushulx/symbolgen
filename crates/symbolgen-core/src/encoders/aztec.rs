@@ -1506,6 +1506,7 @@ pub fn encode_aztec_symbol(text: &str, opts: &EncodeOptions) -> EncodeResult<Sym
             group: SegmentGroup::Function,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
         Segment {
             id: "data".into(),
@@ -1514,6 +1515,7 @@ pub fn encode_aztec_symbol(text: &str, opts: &EncodeOptions) -> EncodeResult<Sym
             group: SegmentGroup::Data,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
     ];
 

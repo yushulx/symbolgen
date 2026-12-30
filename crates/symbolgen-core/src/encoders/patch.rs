@@ -92,6 +92,7 @@ pub fn encode_patch_code(text: &str, _opts: &EncodeOptions) -> EncodeResult<Symb
             group: SegmentGroup::Data,
             runs: vec![i * 2],
             cells: Vec::new(),
+            text: None,
         })
         .collect();
     Ok(Symbol {

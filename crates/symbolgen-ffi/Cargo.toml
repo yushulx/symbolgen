@@ -14,14 +14,16 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 doctest = false
 
 [features]
-default = []
+default = ["synth"]
 jni-bridge = ["dep:jni"]
+synth = ["symbolgen/synth", "dep:base64"]
 
 [dependencies]
-symbolgen = { path = "../symbolgen" }
+symbolgen = { path = "../symbolgen", version = "0.2.0" }
 serde.workspace = true
 serde_json.workspace = true
 jni = { version = "0.21", optional = true }
+base64 = { workspace = true, optional = true }
 
 [build-dependencies]
 cbindgen.workspace = true

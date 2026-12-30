@@ -21,6 +21,11 @@ declare namespace wasm_bindgen {
          */
         build_zip(): Uint8Array;
         count(): number;
+        /**
+         * Imports a sample generated in another session (for example a Worker)
+         * so annotations and ZIP export reuse it without regenerating the image.
+         */
+        import_sample(index: number, meta_json: string, png: Uint8Array | number[]): void;
         constructor(spec_json: string);
         /**
          * Generates (if needed) one sample and returns its metadata JSON.
@@ -96,6 +101,7 @@ declare interface InitOutput {
     readonly synthbarcodesession_annotations_json: (a: number, b: number) => void;
     readonly synthbarcodesession_build_zip: (a: number, b: number) => void;
     readonly synthbarcodesession_count: (a: number) => number;
+    readonly synthbarcodesession_import_sample: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly synthbarcodesession_new: (a: number, b: number, c: number) => void;
     readonly synthbarcodesession_sample_meta_json: (a: number, b: number, c: number) => void;
     readonly synthbarcodesession_sample_png: (a: number, b: number, c: number) => void;

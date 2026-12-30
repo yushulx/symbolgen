@@ -71,6 +71,19 @@ impl SynthBarcodeSession {
         self.dataset.sample_png(index as usize).map_err(js_err)
     }
 
+    /// Imports a sample generated in another session (for example a Worker)
+    /// so annotations and ZIP export reuse it without regenerating the image.
+    pub fn import_sample(
+        &mut self,
+        index: u32,
+        meta_json: &str,
+        png: &[u8],
+    ) -> Result<(), JsValue> {
+        self.dataset
+            .import_sample(index as usize, meta_json, png.to_vec())
+            .map_err(js_err)
+    }
+
     /// Full `barcode-benchmark/1.0` annotation object as JSON.
     pub fn annotations_json(&mut self) -> Result<String, JsValue> {
         self.dataset.annotations_json().map_err(js_err)

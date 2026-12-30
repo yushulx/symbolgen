@@ -51,6 +51,7 @@ WEB_FILES = (
     "symbolgen-synth-global.js",
     "symbolgen_synth.d.ts",
     "symbolgen_synth_bg.wasm.d.ts",
+    "package.json",
 )
 ANDROID_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 
@@ -83,8 +84,9 @@ def collect_files(args: argparse.Namespace) -> list[tuple[str, Path]]:
         for abi in ANDROID_ABIS:
             path = require(jni / abi / "libsymbolgen.so", f"Android library for {abi}")
             files.append((f"jniLibs/{abi}/libsymbolgen.so", path))
-        java = root / "sdks" / "android" / "java" / "com" / "symbolgen" / "SymbolGen.java"
-        files.append(("java/com/symbolgen/SymbolGen.java", require(java, "Android Java wrapper")))
+        for java_name in ("SymbolGen.java", "SymbolGenSynth.java"):
+            java = root / "sdks" / "android" / "java" / "com" / "symbolgen" / java_name
+            files.append((f"java/com/symbolgen/{java_name}", require(java, "Android Java wrapper")))
     else:
         header = root / "crates" / "symbolgen-ffi" / "include" / "symbolgen.h"
         files.append(("include/symbolgen.h", require(header, "C header")))

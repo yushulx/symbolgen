@@ -10,6 +10,7 @@ export const synthbarcodesession_add_background: (a: number, b: number, c: numbe
 export const synthbarcodesession_annotations_json: (a: number, b: number) => void;
 export const synthbarcodesession_build_zip: (a: number, b: number) => void;
 export const synthbarcodesession_count: (a: number) => number;
+export const synthbarcodesession_import_sample: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
 export const synthbarcodesession_new: (a: number, b: number, c: number) => void;
 export const synthbarcodesession_sample_meta_json: (a: number, b: number, c: number) => void;
 export const synthbarcodesession_sample_png: (a: number, b: number, c: number) => void;

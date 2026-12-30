@@ -1,0 +1,2633 @@
+{
+ "checks": [
+  {
+   "prefix": "6AJS3SW60LN6ZBH7K",
+   "check": "6"
+  },
+  {
+   "prefix": "M9XZD0G90NPG2WTST",
+   "check": "1"
+  },
+  {
+   "prefix": "5R3EF3C60AZXKDK97",
+   "check": "5"
+  },
+  {
+   "prefix": "PCB4RHX6017B6SJ38",
+   "check": "1"
+  },
+  {
+   "prefix": "4FJ6XJHE0KDPM5YFH",
+   "check": "3"
+  },
+  {
+   "prefix": "4HGNMWC70PSN41SKA",
+   "check": "6"
+  },
+  {
+   "prefix": "FEFDWJF60JSH8MZHB",
+   "check": "0"
+  },
+  {
+   "prefix": "8AXGXW8R0LFU10PYU",
+   "check": "7"
+  },
+  {
+   "prefix": "VF7G57MD0HZYDPDLS",
+   "check": "8"
+  },
+  {
+   "prefix": "G62J6RP90MRZ71EG1",
+   "check": "3"
+  },
+  {
+   "prefix": "SEUTLK1C0MLJ0ZE9N",
+   "check": "1"
+  },
+  {
+   "prefix": "TC8FDBMM011D9ZGAA",
+   "check": "7"
+  },
+  {
+   "prefix": "HVDRSW9D0TVKNZYD4",
+   "check": "9"
+  },
+  {
+   "prefix": "4ZLR5K770PH7G7UK7",
+   "check": "7"
+  },
+  {
+   "prefix": "LK9Z3PVW0ESNV2H0P",
+   "check": "4"
+  },
+  {
+   "prefix": "294BZZX90X1U4BLZK",
+   "check": "5"
+  },
+  {
+   "prefix": "NPL40N120NB9E038E",
+   "check": "1"
+  },
+  {
+   "prefix": "SR58RFSG03X9365HE",
+   "check": "8"
+  },
+  {
+   "prefix": "2KPS4VXF0E8XVZDWT",
+   "check": "9"
+  },
+  {
+   "prefix": "U52BAWP30SP03ZWHE",
+   "check": "9"
+  },
+  {
+   "prefix": "2EY9L3HN026KZC2S7",
+   "check": "1"
+  },
+  {
+   "prefix": "S40479E10ZSZYKE9P",
+   "check": "0"
+  },
+  {
+   "prefix": "0CYM609P0EFME7MC0",
+   "check": "5"
+  },
+  {
+   "prefix": "Z6L6XHRA0W7F7LJ3C",
+   "check": "8"
+  },
+  {
+   "prefix": "VU2M1V9H0DN2MCZRT",
+   "check": "8"
+  },
+  {
+   "prefix": "UN8961NS0HWJTC8T7",
+   "check": "3"
+  },
+  {
+   "prefix": "7B4W5D5J02AZ4MNK3",
+   "check": "0"
+  },
+  {
+   "prefix": "JTCNV2RH0JKA7ZDX2",
+   "check": "4"
+  },
+  {
+   "prefix": "0SFWC4GA0YPCH8LDD",
+   "check": "1"
+  },
+  {
+   "prefix": "4AN7G36205MDGSDAB",
+   "check": "1"
+  },
+  {
+   "prefix": "R5P7GDVR08UVHAGVB",
+   "check": "2"
+  },
+  {
+   "prefix": "H64YBBXM0BB63YUX8",
+   "check": "7"
+  },
+  {
+   "prefix": "655319560YY5TRU4R",
+   "check": "3"
+  },
+  {
+   "prefix": "RHW52PGA03B2A70DA",
+   "check": "2"
+  },
+  {
+   "prefix": "WECZTSWR0YUF00MN2",
+   "check": "7"
+  },
+  {
+   "prefix": "F7JLMGMP0JBASAMTG",
+   "check": "2"
+  },
+  {
+   "prefix": "V3TCUE6D0NHMDD5SN",
+   "check": "9"
+  },
+  {
+   "prefix": "F2RG8DA2088JSR3ZJ",
+   "check": "7"
+  },
+  {
+   "prefix": "0E50E2JE0XHLVEN0D",
+   "check": "0"
+  },
+  {
+   "prefix": "KUPP5N3H0WYEAY931",
+   "check": "4"
+  },
+  {
+   "prefix": "EHWC0P0N07DA7NBJ7",
+   "check": "5"
+  },
+  {
+   "prefix": "MF9NSNW60C06AS2SS",
+   "check": "X"
+  },
+  {
+   "prefix": "N3FT68000RJWDDJEZ",
+   "check": "9"
+  },
+  {
+   "prefix": "P5AKLK380L58W0YVT",
+   "check": "5"
+  },
+  {
+   "prefix": "LXPJ1V6P0KDMN4JSY",
+   "check": "1"
+  },
+  {
+   "prefix": "1G3HXKX80UK7JGPVY",
+   "check": "4"
+  },
+  {
+   "prefix": "EZHKEPRU09L9SS7NN",
+   "check": "8"
+  },
+  {
+   "prefix": "URW6LLPY0YZHSWGTS",
+   "check": "9"
+  },
+  {
+   "prefix": "7T03CJPR0MZ1N823V",
+   "check": "5"
+  },
+  {
+   "prefix": "RJEY35E007055HVAZ",
+   "check": "X"
+  },
+  {
+   "prefix": "YBYLFR430309HRASL",
+   "check": "0"
+  },
+  {
+   "prefix": "CFJE98W0077S84NCA",
+   "check": "5"
+  },
+  {
+   "prefix": "8RPEZ2UG0ZHVRTMJ7",
+   "check": "2"
+  },
+  {
+   "prefix": "PDTB5V580ZY3C21ZL",
+   "check": "6"
+  },
+  {
+   "prefix": "5MBV9DF80769Z7T85",
+   "check": "4"
+  },
+  {
+   "prefix": "74L09KXC0LD3JE5WG",
+   "check": "X"
+  },
+  {
+   "prefix": "9L81UVA50RP413D4X",
+   "check": "6"
+  },
+  {
+   "prefix": "EBPKHPK10LJU69U0B",
+   "check": "7"
+  },
+  {
+   "prefix": "UV4U382G0ZYXRG9UK",
+   "check": "6"
+  },
+  {
+   "prefix": "3HVSR8CV0WEB3FF14",
+   "check": "9"
+  },
+  {
+   "prefix": "R2LCRYK6055G7X6Y1",
+   "check": "9"
+  },
+  {
+   "prefix": "0EHE5VCP0NNUJPSKG",
+   "check": "5"
+  },
+  {
+   "prefix": "W0N16JWR071M33U4J",
+   "check": "0"
+  },
+  {
+   "prefix": "UCF223PT0UXX7CBK0",
+   "check": "9"
+  },
+  {
+   "prefix": "KTPYYWM0051R661B4",
+   "check": "3"
+  },
+  {
+   "prefix": "REP5VEFF0PB23YTAF",
+   "check": "8"
+  },
+  {
+   "prefix": "JLEZK0P303PHENEHT",
+   "check": "4"
+  },
+  {
+   "prefix": "717FLH2Z0NBJLWDBD",
+   "check": "4"
+  },
+  {
+   "prefix": "08N3AZA60K7YC2GMD",
+   "check": "4"
+  },
+  {
+   "prefix": "6LD758PY02RC3GBTE",
+   "check": "6"
+  },
+  {
+   "prefix": "3P4WG45B0HLRCMSDZ",
+   "check": "3"
+  },
+  {
+   "prefix": "FGPWXZ1304M1XTM3S",
+   "check": "X"
+  },
+  {
+   "prefix": "3SSTWLPL0AFK72EVL",
+   "check": "9"
+  },
+  {
+   "prefix": "ZYBHK6ZK0VKGBRJ1E",
+   "check": "X"
+  },
+  {
+   "prefix": "K00VMEBJ0VR23TK6D",
+   "check": "9"
+  },
+  {
+   "prefix": "1YHGJUV30F36H1HE3",
+   "check": "0"
+  },
+  {
+   "prefix": "2TGWA1730VY9MXPN7",
+   "check": "8"
+  },
+  {
+   "prefix": "C1YWYABR05Z53ZE2R",
+   "check": "2"
+  },
+  {
+   "prefix": "363A4HKC02877S33H",
+   "check": "9"
+  },
+  {
+   "prefix": "HD556A050WNTS2FPA",
+   "check": "1"
+  },
+  {
+   "prefix": "LPW8BYRZ01RNYKMMJ",
+   "check": "9"
+  },
+  {
+   "prefix": "CV40P8YT0HHR8SU9F",
+   "check": "9"
+  },
+  {
+   "prefix": "J4T38F4L09FD1ZW65",
+   "check": "X"
+  },
+  {
+   "prefix": "HT5VWLDG02BNL4N8U",
+   "check": "3"
+  },
+  {
+   "prefix": "YK051A9S05XVA1CN7",
+   "check": "6"
+  },
+  {
+   "prefix": "K7BEG9C204KYHVJEU",
+   "check": "6"
+  },
+  {
+   "prefix": "23KM8P9B0LH6FM0KS",
+   "check": "7"
+  },
+  {
+   "prefix": "LXSDGJFP0CUCDXGNY",
+   "check": "9"
+  },
+  {
+   "prefix": "AX12D57T0JRVSRG60",
+   "check": "4"
+  },
+  {
+   "prefix": "LZ7E1A290VU6GU0Z3",
+   "check": "7"
+  },
+  {
+   "prefix": "ZX71VNMT0BY5G25HP",
+   "check": "6"
+  },
+  {
+   "prefix": "E1GLT0C30W7EK8DK9",
+   "check": "4"
+  },
+  {
+   "prefix": "RY1BNYS201XFR2HA8",
+   "check": "5"
+  },
+  {
+   "prefix": "N1T96CJ7037RE3X2X",
+   "check": "3"
+  },
+  {
+   "prefix": "0N8BB0350ACTMTB0D",
+   "check": "2"
+  },
+  {
+   "prefix": "U68EGJ1A00EF0W6RZ",
+   "check": "8"
+  },
+  {
+   "prefix": "ESK5HLF907DW0ZT52",
+   "check": "7"
+  },
+  {
+   "prefix": "JVUA79PN02ACSB4NJ",
+   "check": "7"
+  },
+  {
+   "prefix": "5VAG7WT60VXRH95C8",
+   "check": "2"
+  },
+  {
+   "prefix": "M9JGACVV0VKRLFH5D",
+   "check": "7"
+  },
+  {
+   "prefix": "4B4NTST90DCNTXWYK",
+   "check": "2"
+  },
+  {
+   "prefix": "1RHCGL6S0MN5EXCLA",
+   "check": "6"
+  },
+  {
+   "prefix": "GWE0YSWE0147S2HS7",
+   "check": "7"
+  },
+  {
+   "prefix": "10KEMUD30CTZUKSG5",
+   "check": "1"
+  },
+  {
+   "prefix": "Z0TZF3KL0Z93CF0ZX",
+   "check": "3"
+  },
+  {
+   "prefix": "RP07XCZT0NPDCTWR1",
+   "check": "5"
+  },
+  {
+   "prefix": "SMG2NK8P0SUZ8LZ7C",
+   "check": "7"
+  },
+  {
+   "prefix": "RPWY6BJ209TENHF8R",
+   "check": "8"
+  },
+  {
+   "prefix": "72D0ZZF70SEJL9FN9",
+   "check": "6"
+  },
+  {
+   "prefix": "2G31SAAS09USTVTSF",
+   "check": "2"
+  },
+  {
+   "prefix": "RNM91C8Z0V6MAN9GM",
+   "check": "6"
+  },
+  {
+   "prefix": "MMN4LPRH0KB3CUU6M",
+   "check": "2"
+  },
+  {
+   "prefix": "RSP4VZBT0XR4VDGHF",
+   "check": "0"
+  },
+  {
+   "prefix": "YEFNA1G10Z6BH7Z1E",
+   "check": "4"
+  },
+  {
+   "prefix": "W0D09Y7M03EYGCXWL",
+   "check": "0"
+  },
+  {
+   "prefix": "9YZM77JT05F38RFLN",
+   "check": "5"
+  },
+  {
+   "prefix": "D5KZHZGU0XUEF7YFX",
+   "check": "7"
+  },
+  {
+   "prefix": "15JGZU2809AYVN2DR",
+   "check": "3"
+  },
+  {
+   "prefix": "E3YH3LSF05558U10K",
+   "check": "1"
+  },
+  {
+   "prefix": "PC8EPXKD031RKVKNF",
+   "check": "6"
+  },
+  {
+   "prefix": "EP24JUSP0Z6UYCGMA",
+   "check": "0"
+  },
+  {
+   "prefix": "LSBC2XNK011N81LLX",
+   "check": "0"
+  },
+  {
+   "prefix": "3RV0L6420SDF6UTNH",
+   "check": "3"
+  },
+  {
+   "prefix": "BBEEM4BC013PWB86L",
+   "check": "1"
+  },
+  {
+   "prefix": "2AJGHK2X040KEYJZJ",
+   "check": "X"
+  },
+  {
+   "prefix": "XZT20HNG05LVC7CEH",
+   "check": "0"
+  },
+  {
+   "prefix": "PEF0VDTP0HGADDHP5",
+   "check": "4"
+  },
+  {
+   "prefix": "ZAXKXTS50SDHH1WAU",
+   "check": "9"
+  },
+  {
+   "prefix": "76136JM10Y11JSA16",
+   "check": "0"
+  },
+  {
+   "prefix": "VS5P085608YHUGUNH",
+   "check": "5"
+  },
+  {
+   "prefix": "TYTSL4510KW7G6M1D",
+   "check": "3"
+  },
+  {
+   "prefix": "K0HFRAR907303R4DK",
+   "check": "5"
+  },
+  {
+   "prefix": "RHEG2NE10DUX73L54",
+   "check": "5"
+  },
+  {
+   "prefix": "WG7BU0RH0CGX6THRX",
+   "check": "2"
+  },
+  {
+   "prefix": "800621750LZEMKGW4",
+   "check": "6"
+  },
+  {
+   "prefix": "XRVXCDWE08UZ3F2KZ",
+   "check": "0"
+  },
+  {
+   "prefix": "X9J3V70S02677LSC0",
+   "check": "5"
+  },
+  {
+   "prefix": "8KCCVAV4080F7PSFW",
+   "check": "6"
+  },
+  {
+   "prefix": "0C47PJWB00XJF02FW",
+   "check": "5"
+  },
+  {
+   "prefix": "CKGJZB6E09AEFJPV5",
+   "check": "0"
+  },
+  {
+   "prefix": "Y6HWXMBU0EC4ABUMW",
+   "check": "3"
+  },
+  {
+   "prefix": "71MKZAZ00VC18CDKW",
+   "check": "8"
+  },
+  {
+   "prefix": "PWXBD6K50BMRS23X1",
+   "check": "1"
+  },
+  {
+   "prefix": "8M46RBNH0BGP3U32L",
+   "check": "1"
+  },
+  {
+   "prefix": "9VT2CZTX00VP7F1F5",
+   "check": "3"
+  },
+  {
+   "prefix": "56M7LGP90D9Y3S7A9",
+   "check": "2"
+  },
+  {
+   "prefix": "Y5ADYEZF04CPTDMFX",
+   "check": "5"
+  },
+  {
+   "prefix": "84RSRSMM0DFC6M3SC",
+   "check": "2"
+  },
+  {
+   "prefix": "EZB2GVYT0U78RNKS3",
+   "check": "X"
+  },
+  {
+   "prefix": "LRKDV6400ZHW5BPKH",
+   "check": "2"
+  },
+  {
+   "prefix": "3Z76T9NM0220G82F2",
+   "check": "9"
+  },
+  {
+   "prefix": "JWPLNNPF00HB9BAX2",
+   "check": "2"
+  },
+  {
+   "prefix": "7EVD478F0D2Z4VPGP",
+   "check": "8"
+  },
+  {
+   "prefix": "FMA21B310J8L46S2D",
+   "check": "2"
+  },
+  {
+   "prefix": "1140E4NM0SSPDW3SL",
+   "check": "7"
+  },
+  {
+   "prefix": "B64V25SU01MR1NSXD",
+   "check": "5"
+  },
+  {
+   "prefix": "VHVELWUA0JRSVR15C",
+   "check": "9"
+  },
+  {
+   "prefix": "4R7W88RD0LJDCK3WL",
+   "check": "1"
+  },
+  {
+   "prefix": "EUZX0U2S0M2JCWUM7",
+   "check": "1"
+  },
+  {
+   "prefix": "5J2WGLK60LRP6HUL8",
+   "check": "4"
+  },
+  {
+   "prefix": "GLHHZ9Z300M032KZT",
+   "check": "3"
+  },
+  {
+   "prefix": "ZWW524P60Z8JU00F2",
+   "check": "5"
+  },
+  {
+   "prefix": "108W52MK00LA6FHEX",
+   "check": "1"
+  },
+  {
+   "prefix": "15CL427R0WUVN6EXP",
+   "check": "9"
+  },
+  {
+   "prefix": "UYZ4CKNT09HM12ACW",
+   "check": "5"
+  },
+  {
+   "prefix": "YCWA3VRX0RD1F8843",
+   "check": "3"
+  },
+  {
+   "prefix": "0SHM1G2T0TRNH77BJ",
+   "check": "9"
+  },
+  {
+   "prefix": "WHW02LGL09VDVKKEL",
+   "check": "1"
+  },
+  {
+   "prefix": "MJTBNYA0025DEXPL0",
+   "check": "4"
+  },
+  {
+   "prefix": "MME1BKRX02HPV8SG3",
+   "check": "4"
+  },
+  {
+   "prefix": "UBKL820R0VPGMGSDG",
+   "check": "4"
+  },
+  {
+   "prefix": "4XVE5BMD0XFH018TL",
+   "check": "0"
+  },
+  {
+   "prefix": "23FRMH870ZP41A0W6",
+   "check": "X"
+  },
+  {
+   "prefix": "MWHDX18Z0796CJE55",
+   "check": "7"
+  },
+  {
+   "prefix": "JSHB08F00K7GSSAAT",
+   "check": "X"
+  },
+  {
+   "prefix": "59GWGBMR0HJ7CXJ51",
+   "check": "4"
+  },
+  {
+   "prefix": "VKKF1YH80W6C3BH9V",
+   "check": "0"
+  },
+  {
+   "prefix": "G37JURXZ08JEJR82G",
+   "check": "5"
+  },
+  {
+   "prefix": "B3RELT1J0PU1SRVFS",
+   "check": "9"
+  },
+  {
+   "prefix": "98BAZVE20BCSYJU3M",
+   "check": "5"
+  },
+  {
+   "prefix": "S8046G4C0KB4L0DTL",
+   "check": "0"
+  },
+  {
+   "prefix": "UXBTMPG907ZDU2LJG",
+   "check": "2"
+  },
+  {
+   "prefix": "7ZJDTDFV0996B4C5B",
+   "check": "5"
+  },
+  {
+   "prefix": "GPCMX8VS0NGGWBR6E",
+   "check": "1"
+  },
+  {
+   "prefix": "RC3XXS120FVXMKFSF",
+   "check": "3"
+  },
+  {
+   "prefix": "PHYYJR8103RXBB97M",
+   "check": "8"
+  },
+  {
+   "prefix": "538HBC1A0TN3G6184",
+   "check": "0"
+  },
+  {
+   "prefix": "AXBGBSDK013CYE9HY",
+   "check": "8"
+  },
+  {
+   "prefix": "ZLSYGN9U06BZBBAUK",
+   "check": "3"
+  },
+  {
+   "prefix": "5R09KSNP0BM37T325",
+   "check": "2"
+  },
+  {
+   "prefix": "9VSCJP110NAPPJZDJ",
+   "check": "7"
+  },
+  {
+   "prefix": "YYX934WU0EEABCNGA",
+   "check": "5"
+  },
+  {
+   "prefix": "RV2S3UB40R0HFJ582",
+   "check": "5"
+  },
+  {
+   "prefix": "C9XH4N2009HPYB74K",
+   "check": "5"
+  },
+  {
+   "prefix": "RW4WP0Y30MLX249PU",
+   "check": "8"
+  },
+  {
+   "prefix": "3DD82DW30XASDU68U",
+   "check": "0"
+  },
+  {
+   "prefix": "4SEUBPTL0EN3C5F8M",
+   "check": "3"
+  },
+  {
+   "prefix": "KY07JBTK097RMSEYL",
+   "check": "9"
+  },
+  {
+   "prefix": "AR7A0JM20UJMJFV47",
+   "check": "6"
+  },
+  {
+   "prefix": "KJM1XDNA0DDVVBW6L",
+   "check": "6"
+  }
+ ],
+ "analyses": [
+  {
+   "vin": "1HG4Y6Z79AN346101",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "4Y6Z79",
+   "checkChar": "9",
+   "checkExpected": "9",
+   "checkVerified": true,
+   "modelYears": [
+    1980,
+    2010
+   ],
+   "plant": "N",
+   "serial": "346101",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTD0ERK7X4G909363",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "0ERK7X",
+   "checkChar": "X",
+   "checkExpected": "3",
+   "checkVerified": false,
+   "modelYears": [
+    2004,
+    2034
+   ],
+   "plant": "G",
+   "serial": "909363",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWHRSBN03V239505",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "HRSBN0",
+   "checkChar": "0",
+   "checkExpected": "0",
+   "checkVerified": true,
+   "modelYears": [
+    2003,
+    2033
+   ],
+   "plant": "V",
+   "serial": "239505",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FT8HR1ZXAD719139",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "8HR1ZX",
+   "checkChar": "X",
+   "checkExpected": "2",
+   "checkVerified": false,
+   "modelYears": [
+    1980,
+    2010
+   ],
+   "plant": "D",
+   "serial": "719139",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBA4ZXSC7HV860464",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "4ZXSC7",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    1987,
+    2017
+   ],
+   "plant": "V",
+   "serial": "860464",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJV7KXPAEN079613",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "V7KXPA",
+   "checkChar": "A",
+   "checkExpected": "X",
+   "checkVerified": false,
+   "modelYears": [
+    1984,
+    2014
+   ],
+   "plant": "N",
+   "serial": "079613",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1FUYZ73MR353564",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "FUYZ73",
+   "checkChar": "3",
+   "checkExpected": "3",
+   "checkVerified": true,
+   "modelYears": [
+    1991,
+    2021
+   ],
+   "plant": "R",
+   "serial": "353564",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSVMSW6YJH096470",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "VMSW6Y",
+   "checkChar": "Y",
+   "checkExpected": "X",
+   "checkVerified": false,
+   "modelYears": [
+    1988,
+    2018
+   ],
+   "plant": "H",
+   "serial": "096470",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNA0JBV72TS800982",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "0JBV72",
+   "checkChar": "2",
+   "checkExpected": "2",
+   "checkVerified": true,
+   "modelYears": [
+    1996,
+    2026
+   ],
+   "plant": "S",
+   "serial": "800982",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VW1LAUBAHP316492",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "1LAUBA",
+   "checkChar": "A",
+   "checkExpected": "1",
+   "checkVerified": false,
+   "modelYears": [
+    1987,
+    2017
+   ],
+   "plant": "P",
+   "serial": "316492",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HGT4VS47XY688266",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "T4VS47",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    1999,
+    2029
+   ],
+   "plant": "Y",
+   "serial": "688266",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTDJT6EXFCK572731",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "JT6EXF",
+   "checkChar": "F",
+   "checkExpected": "7",
+   "checkVerified": false,
+   "modelYears": [
+    1982,
+    2012
+   ],
+   "plant": "K",
+   "serial": "572731",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVW6GRHV53P285610",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "6GRHV5",
+   "checkChar": "5",
+   "checkExpected": "5",
+   "checkVerified": true,
+   "modelYears": [
+    2003,
+    2033
+   ],
+   "plant": "P",
+   "serial": "285610",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FTA638XPSD347864",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "A638XP",
+   "checkChar": "P",
+   "checkExpected": "6",
+   "checkVerified": false,
+   "modelYears": [
+    1995,
+    2025
+   ],
+   "plant": "D",
+   "serial": "347864",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBAEYX0G56W037990",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "EYX0G5",
+   "checkChar": "5",
+   "checkExpected": "5",
+   "checkVerified": true,
+   "modelYears": [
+    2006,
+    2036
+   ],
+   "plant": "W",
+   "serial": "037990",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJD5RM15AR901019",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "D5RM15",
+   "checkChar": "5",
+   "checkExpected": "5",
+   "checkVerified": true,
+   "modelYears": [
+    1980,
+    2010
+   ],
+   "plant": "R",
+   "serial": "901019",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1E5Y9P11X615193",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "E5Y9P1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "X",
+   "serial": "615193",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSX3ZEUXLC332711",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "X3ZEUX",
+   "checkChar": "X",
+   "checkExpected": "9",
+   "checkVerified": false,
+   "modelYears": [
+    1990,
+    2020
+   ],
+   "plant": "C",
+   "serial": "332711",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNAZWWAP62N555462",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "ZWWAP6",
+   "checkChar": "6",
+   "checkExpected": "6",
+   "checkVerified": true,
+   "modelYears": [
+    2002,
+    2032
+   ],
+   "plant": "N",
+   "serial": "555462",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VWJF99VXMF073845",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "JF99VX",
+   "checkChar": "X",
+   "checkExpected": "7",
+   "checkVerified": false,
+   "modelYears": [
+    1991,
+    2021
+   ],
+   "plant": "F",
+   "serial": "073845",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HGLDZZX4CV883177",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "LDZZX4",
+   "checkChar": "4",
+   "checkExpected": "4",
+   "checkVerified": true,
+   "modelYears": [
+    1982,
+    2012
+   ],
+   "plant": "V",
+   "serial": "883177",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTD5FSEYDSL828316",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "5FSEYD",
+   "checkChar": "D",
+   "checkExpected": "1",
+   "checkVerified": false,
+   "modelYears": [
+    1995,
+    2025
+   ],
+   "plant": "L",
+   "serial": "828316",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVW7V9JX19N987305",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "7V9JX1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    2009,
+    2039
+   ],
+   "plant": "N",
+   "serial": "987305",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FT9DCEBT2H267981",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "9DCEBT",
+   "checkChar": "T",
+   "checkExpected": "1",
+   "checkVerified": false,
+   "modelYears": [
+    2002,
+    2032
+   ],
+   "plant": "H",
+   "serial": "267981",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBAR7DM453J693165",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "R7DM45",
+   "checkChar": "5",
+   "checkExpected": "5",
+   "checkVerified": true,
+   "modelYears": [
+    2003,
+    2033
+   ],
+   "plant": "J",
+   "serial": "693165",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJAVKWSL2P886034",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "AVKWSL",
+   "checkChar": "L",
+   "checkExpected": "5",
+   "checkVerified": false,
+   "modelYears": [
+    2002,
+    2032
+   ],
+   "plant": "P",
+   "serial": "886034",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1H14RT1KV238439",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "H14RT1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    1989,
+    2019
+   ],
+   "plant": "V",
+   "serial": "238439",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVS4B8V0FFZ153987",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "4B8V0F",
+   "checkChar": "F",
+   "checkExpected": "0",
+   "checkVerified": false,
+   "modelYears": [
+    1985,
+    2015
+   ],
+   "plant": "Z",
+   "serial": "153987",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNAYBTV884Y121988",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "YBTV88",
+   "checkChar": "8",
+   "checkExpected": "8",
+   "checkVerified": true,
+   "modelYears": [
+    2004,
+    2034
+   ],
+   "plant": "Y",
+   "serial": "121988",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VW4VT77XTM494975",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "4VT77X",
+   "checkChar": "X",
+   "checkExpected": "5",
+   "checkVerified": false,
+   "modelYears": [
+    1996,
+    2026
+   ],
+   "plant": "M",
+   "serial": "494975",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HGAMPND1TL598519",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "AMPND1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    1996,
+    2026
+   ],
+   "plant": "L",
+   "serial": "598519",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTDH2XWDX6N668615",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "H2XWDX",
+   "checkChar": "X",
+   "checkExpected": "5",
+   "checkVerified": false,
+   "modelYears": [
+    2006,
+    2036
+   ],
+   "plant": "N",
+   "serial": "668615",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWDBNYP78M028005",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "DBNYP7",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    2008,
+    2038
+   ],
+   "plant": "M",
+   "serial": "028005",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FTB6E3TX1G815629",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "B6E3TX",
+   "checkChar": "X",
+   "checkExpected": "1",
+   "checkVerified": false,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "G",
+   "serial": "815629",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBAXAGYV7AS893856",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "XAGYV7",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    1980,
+    2010
+   ],
+   "plant": "S",
+   "serial": "893856",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJZ2NK5H2S036740",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "Z2NK5H",
+   "checkChar": "H",
+   "checkExpected": "5",
+   "checkVerified": false,
+   "modelYears": [
+    2002,
+    2032
+   ],
+   "plant": "S",
+   "serial": "036740",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1YRCSU3RK256619",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "YRCSU3",
+   "checkChar": "3",
+   "checkExpected": "3",
+   "checkVerified": true,
+   "modelYears": [
+    1994,
+    2024
+   ],
+   "plant": "K",
+   "serial": "256619",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVS06XGF2PX536147",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "06XGF2",
+   "checkChar": "2",
+   "checkExpected": "4",
+   "checkVerified": false,
+   "modelYears": [
+    1993,
+    2023
+   ],
+   "plant": "X",
+   "serial": "536147",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNAKSL627EN852835",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "KSL627",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    1984,
+    2014
+   ],
+   "plant": "N",
+   "serial": "852835",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VWJ7G4CF9W912795",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "J7G4CF",
+   "checkChar": "F",
+   "checkExpected": "9",
+   "checkVerified": false,
+   "modelYears": [
+    2009,
+    2039
+   ],
+   "plant": "W",
+   "serial": "912795",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HGRDXH9XJW258968",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "RDXH9X",
+   "checkChar": "X",
+   "checkExpected": "X",
+   "checkVerified": true,
+   "modelYears": [
+    1988,
+    2018
+   ],
+   "plant": "W",
+   "serial": "258968",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTDEJF9WX1X403728",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "EJF9WX",
+   "checkChar": "X",
+   "checkExpected": "6",
+   "checkVerified": false,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "X",
+   "serial": "403728",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWEAUZL4WA531079",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "EAUZL4",
+   "checkChar": "4",
+   "checkExpected": "4",
+   "checkVerified": true,
+   "modelYears": [
+    1998,
+    2028
+   ],
+   "plant": "A",
+   "serial": "531079",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FT5VA1MEYZ302498",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "5VA1ME",
+   "checkChar": "E",
+   "checkExpected": "7",
+   "checkVerified": false,
+   "modelYears": [
+    2000,
+    2030
+   ],
+   "plant": "Z",
+   "serial": "302498",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBA4U2XP1HJ080870",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "4U2XP1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    1987,
+    2017
+   ],
+   "plant": "J",
+   "serial": "080870",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJ0MJ1HXGK799445",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "0MJ1HX",
+   "checkChar": "X",
+   "checkExpected": "6",
+   "checkVerified": false,
+   "modelYears": [
+    1986,
+    2016
+   ],
+   "plant": "K",
+   "serial": "799445",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1GR0N45DX296945",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "GR0N45",
+   "checkChar": "5",
+   "checkExpected": "5",
+   "checkVerified": true,
+   "modelYears": [
+    1983,
+    2013
+   ],
+   "plant": "X",
+   "serial": "296945",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSZJ4CGXNR898482",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "ZJ4CGX",
+   "checkChar": "X",
+   "checkExpected": "2",
+   "checkVerified": false,
+   "modelYears": [
+    1992,
+    2022
+   ],
+   "plant": "R",
+   "serial": "898482",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNA4KVWZ91J387834",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "4KVWZ9",
+   "checkChar": "9",
+   "checkExpected": "9",
+   "checkVerified": true,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "J",
+   "serial": "387834",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VW6SRD4XNS451007",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "6SRD4X",
+   "checkChar": "X",
+   "checkExpected": "5",
+   "checkVerified": false,
+   "modelYears": [
+    1992,
+    2022
+   ],
+   "plant": "S",
+   "serial": "451007",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HG04ZNF1KB754491",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "04ZNF1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    1989,
+    2019
+   ],
+   "plant": "B",
+   "serial": "754491",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTD76J8LXAG659777",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "76J8LX",
+   "checkChar": "X",
+   "checkExpected": "X",
+   "checkVerified": true,
+   "modelYears": [
+    1980,
+    2010
+   ],
+   "plant": "G",
+   "serial": "659777",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWYKXAV1VT123201",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "YKXAV1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    1997,
+    2027
+   ],
+   "plant": "T",
+   "serial": "123201",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FTC94BKXHM132878",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "C94BKX",
+   "checkChar": "X",
+   "checkExpected": "0",
+   "checkVerified": false,
+   "modelYears": [
+    1987,
+    2017
+   ],
+   "plant": "M",
+   "serial": "132878",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBAW6CLU37N757526",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "W6CLU3",
+   "checkChar": "3",
+   "checkExpected": "3",
+   "checkVerified": true,
+   "modelYears": [
+    2007,
+    2037
+   ],
+   "plant": "N",
+   "serial": "757526",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJJPJG4X1L712816",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "JPJG4X",
+   "checkChar": "X",
+   "checkExpected": "7",
+   "checkVerified": false,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "L",
+   "serial": "712816",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1TDUPC9RS213787",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "TDUPC9",
+   "checkChar": "9",
+   "checkExpected": "9",
+   "checkVerified": true,
+   "modelYears": [
+    1994,
+    2024
+   ],
+   "plant": "S",
+   "serial": "213787",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSXGLFCXFR712315",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "XGLFCX",
+   "checkChar": "X",
+   "checkExpected": "5",
+   "checkVerified": false,
+   "modelYears": [
+    1985,
+    2015
+   ],
+   "plant": "R",
+   "serial": "712315",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNA3JX0L6PR575817",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "3JX0L6",
+   "checkChar": "6",
+   "checkExpected": "6",
+   "checkVerified": true,
+   "modelYears": [
+    1993,
+    2023
+   ],
+   "plant": "R",
+   "serial": "575817",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VWBH6K57GS212327",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "BH6K57",
+   "checkChar": "7",
+   "checkExpected": "9",
+   "checkVerified": false,
+   "modelYears": [
+    1986,
+    2016
+   ],
+   "plant": "S",
+   "serial": "212327",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HG5HZ0287R333610",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "5HZ028",
+   "checkChar": "8",
+   "checkExpected": "8",
+   "checkVerified": true,
+   "modelYears": [
+    2007,
+    2037
+   ],
+   "plant": "R",
+   "serial": "333610",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTD9J50Z1GP665684",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "9J50Z1",
+   "checkChar": "1",
+   "checkExpected": "1",
+   "checkVerified": true,
+   "modelYears": [
+    1986,
+    2016
+   ],
+   "plant": "P",
+   "serial": "665684",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWH6MKG4WT024151",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "H6MKG4",
+   "checkChar": "4",
+   "checkExpected": "4",
+   "checkVerified": true,
+   "modelYears": [
+    1998,
+    2028
+   ],
+   "plant": "T",
+   "serial": "024151",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FT7N9XXXWC736354",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "7N9XXX",
+   "checkChar": "X",
+   "checkExpected": "4",
+   "checkVerified": false,
+   "modelYears": [
+    1998,
+    2028
+   ],
+   "plant": "C",
+   "serial": "736354",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBA3RN23XGD941415",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "3RN23X",
+   "checkChar": "X",
+   "checkExpected": "X",
+   "checkVerified": true,
+   "modelYears": [
+    1986,
+    2016
+   ],
+   "plant": "D",
+   "serial": "941415",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJUJHYJ2JK999479",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "UJHYJ2",
+   "checkChar": "2",
+   "checkExpected": "0",
+   "checkVerified": false,
+   "modelYears": [
+    1988,
+    2018
+   ],
+   "plant": "K",
+   "serial": "999479",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1E47JU53X368133",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "E47JU5",
+   "checkChar": "5",
+   "checkExpected": "5",
+   "checkVerified": true,
+   "modelYears": [
+    2003,
+    2033
+   ],
+   "plant": "X",
+   "serial": "368133",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSPJY0XJPZ754011",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "PJY0XJ",
+   "checkChar": "J",
+   "checkExpected": "3",
+   "checkVerified": false,
+   "modelYears": [
+    1993,
+    2023
+   ],
+   "plant": "Z",
+   "serial": "754011",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNA15N3U07H465355",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "15N3U0",
+   "checkChar": "0",
+   "checkExpected": "0",
+   "checkVerified": true,
+   "modelYears": [
+    2007,
+    2037
+   ],
+   "plant": "H",
+   "serial": "465355",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VWA8JG7XJW543341",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "A8JG7X",
+   "checkChar": "X",
+   "checkExpected": "2",
+   "checkVerified": false,
+   "modelYears": [
+    1988,
+    2018
+   ],
+   "plant": "W",
+   "serial": "543341",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HGMWSXGXTV964001",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "MWSXGX",
+   "checkChar": "X",
+   "checkExpected": "X",
+   "checkVerified": true,
+   "modelYears": [
+    1996,
+    2026
+   ],
+   "plant": "V",
+   "serial": "964001",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTDV698691D899316",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "V69869",
+   "checkChar": "9",
+   "checkExpected": "X",
+   "checkVerified": false,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "D",
+   "serial": "899316",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWM390R0WH820309",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "M390R0",
+   "checkChar": "0",
+   "checkExpected": "0",
+   "checkVerified": true,
+   "modelYears": [
+    1998,
+    2028
+   ],
+   "plant": "H",
+   "serial": "820309",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FT6287RCCE977246",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "6287RC",
+   "checkChar": "C",
+   "checkExpected": "0",
+   "checkVerified": false,
+   "modelYears": [
+    1982,
+    2012
+   ],
+   "plant": "E",
+   "serial": "977246",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBAJAYMP6RW287066",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "JAYMP6",
+   "checkChar": "6",
+   "checkExpected": "6",
+   "checkVerified": true,
+   "modelYears": [
+    1994,
+    2024
+   ],
+   "plant": "W",
+   "serial": "287066",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJYPEJWXYM159677",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "YPEJWX",
+   "checkChar": "X",
+   "checkExpected": "8",
+   "checkVerified": false,
+   "modelYears": [
+    2000,
+    2030
+   ],
+   "plant": "M",
+   "serial": "159677",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1RHZM67DK626276",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "RHZM67",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    1983,
+    2013
+   ],
+   "plant": "K",
+   "serial": "626276",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSSJTRA7DM672999",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "SJTRA7",
+   "checkChar": "7",
+   "checkExpected": "2",
+   "checkVerified": false,
+   "modelYears": [
+    1983,
+    2013
+   ],
+   "plant": "M",
+   "serial": "672999",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNAN8SVK0TR585731",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "N8SVK0",
+   "checkChar": "0",
+   "checkExpected": "0",
+   "checkVerified": true,
+   "modelYears": [
+    1996,
+    2026
+   ],
+   "plant": "R",
+   "serial": "585731",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VWK7VDU2MZ009744",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "K7VDU2",
+   "checkChar": "2",
+   "checkExpected": "1",
+   "checkVerified": false,
+   "modelYears": [
+    1991,
+    2021
+   ],
+   "plant": "Z",
+   "serial": "009744",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HGZNH9237S879411",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "ZNH923",
+   "checkChar": "3",
+   "checkExpected": "3",
+   "checkVerified": true,
+   "modelYears": [
+    2007,
+    2037
+   ],
+   "plant": "S",
+   "serial": "879411",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTDULY304CM458067",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "ULY304",
+   "checkChar": "4",
+   "checkExpected": "7",
+   "checkVerified": false,
+   "modelYears": [
+    1982,
+    2012
+   ],
+   "plant": "M",
+   "serial": "458067",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWUA2EP2CD389074",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "UA2EP2",
+   "checkChar": "2",
+   "checkExpected": "2",
+   "checkVerified": true,
+   "modelYears": [
+    1982,
+    2012
+   ],
+   "plant": "D",
+   "serial": "389074",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FTZZKPFGST064180",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "ZZKPFG",
+   "checkChar": "G",
+   "checkExpected": "3",
+   "checkVerified": false,
+   "modelYears": [
+    1995,
+    2025
+   ],
+   "plant": "T",
+   "serial": "064180",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBA3FXBN81N743035",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "3FXBN8",
+   "checkChar": "8",
+   "checkExpected": "8",
+   "checkVerified": true,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "N",
+   "serial": "743035",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJSAHEXGDE564797",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "SAHEXG",
+   "checkChar": "G",
+   "checkExpected": "5",
+   "checkVerified": false,
+   "modelYears": [
+    1983,
+    2013
+   ],
+   "plant": "E",
+   "serial": "564797",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1HUZYX61F908763",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "HUZYX6",
+   "checkChar": "6",
+   "checkExpected": "6",
+   "checkVerified": true,
+   "modelYears": [
+    2001,
+    2031
+   ],
+   "plant": "F",
+   "serial": "908763",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSBX9VWXAZ922969",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "BX9VWX",
+   "checkChar": "X",
+   "checkExpected": "4",
+   "checkVerified": false,
+   "modelYears": [
+    1980,
+    2010
+   ],
+   "plant": "Z",
+   "serial": "922969",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNALL4JN65J303238",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "LL4JN6",
+   "checkChar": "6",
+   "checkExpected": "6",
+   "checkVerified": true,
+   "modelYears": [
+    2005,
+    2035
+   ],
+   "plant": "J",
+   "serial": "303238",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VW8FGR8XCS047910",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "8FGR8X",
+   "checkChar": "X",
+   "checkExpected": "1",
+   "checkVerified": false,
+   "modelYears": [
+    1982,
+    2012
+   ],
+   "plant": "S",
+   "serial": "047910",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1HGCE5DG86M147785",
+   "standard": "na",
+   "ok": true,
+   "wmi": "1HG",
+   "region": "United States",
+   "vds": "CE5DG8",
+   "checkChar": "8",
+   "checkExpected": "8",
+   "checkVerified": true,
+   "modelYears": [
+    2006,
+    2036
+   ],
+   "plant": "M",
+   "serial": "147785",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "JTDNS0RMXRN466431",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "JTD",
+   "region": "Japan",
+   "vds": "NS0RMX",
+   "checkChar": "X",
+   "checkExpected": "1",
+   "checkVerified": false,
+   "modelYears": [
+    1994,
+    2024
+   ],
+   "plant": "N",
+   "serial": "466431",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WVWUX6350XA709880",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WVW",
+   "region": "Germany",
+   "vds": "UX6350",
+   "checkChar": "0",
+   "checkExpected": "0",
+   "checkVerified": true,
+   "modelYears": [
+    1999,
+    2029
+   ],
+   "plant": "A",
+   "serial": "709880",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "1FTHGMAJNAS435128",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "1FT",
+   "region": "United States",
+   "vds": "HGMAJN",
+   "checkChar": "N",
+   "checkExpected": "7",
+   "checkVerified": false,
+   "modelYears": [
+    1980,
+    2010
+   ],
+   "plant": "S",
+   "serial": "435128",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "WBA4EKWR5MS182693",
+   "standard": "na",
+   "ok": true,
+   "wmi": "WBA",
+   "region": "Germany",
+   "vds": "4EKWR5",
+   "checkChar": "5",
+   "checkExpected": "5",
+   "checkVerified": true,
+   "modelYears": [
+    1991,
+    2021
+   ],
+   "plant": "S",
+   "serial": "182693",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "5YJ0FVT276G203660",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "5YJ",
+   "region": "United States",
+   "vds": "0FVT27",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    2006,
+    2036
+   ],
+   "plant": "G",
+   "serial": "203660",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "2T1Z70B097D706264",
+   "standard": "na",
+   "ok": true,
+   "wmi": "2T1",
+   "region": "Canada",
+   "vds": "Z70B09",
+   "checkChar": "9",
+   "checkExpected": "9",
+   "checkVerified": true,
+   "modelYears": [
+    2007,
+    2037
+   ],
+   "plant": "D",
+   "serial": "706264",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "LVSB8B9AXYC421255",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "LVS",
+   "region": "China",
+   "vds": "B8B9AX",
+   "checkChar": "X",
+   "checkExpected": "2",
+   "checkVerified": false,
+   "modelYears": [
+    2000,
+    2030
+   ],
+   "plant": "C",
+   "serial": "421255",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "KNA1ZCDC7GC840511",
+   "standard": "na",
+   "ok": true,
+   "wmi": "KNA",
+   "region": "South Korea",
+   "vds": "1ZCDC7",
+   "checkChar": "7",
+   "checkExpected": "7",
+   "checkVerified": true,
+   "modelYears": [
+    1986,
+    2016
+   ],
+   "plant": "C",
+   "serial": "840511",
+   "lastFiveNumeric": true
+  },
+  {
+   "vin": "3VWZHFDFXSS213786",
+   "standard": "eu",
+   "ok": true,
+   "wmi": "3VW",
+   "region": "Mexico",
+   "vds": "ZHFDFX",
+   "checkChar": "X",
+   "checkExpected": "6",
+   "checkVerified": false,
+   "modelYears": [
+    1995,
+    2025
+   ],
+   "plant": "S",
+   "serial": "213786",
+   "lastFiveNumeric": true
+  }
+ ],
+ "normalize": [
+  {
+   "input": "1HGCM82633A004352",
+   "vin": "1HGCM82633A004352",
+   "hasErrors": false
+  },
+  {
+   "input": "I1HGCM82633A004352",
+   "vin": "1HGCM82633A004352",
+   "hasErrors": false
+  },
+  {
+   "input": "91HGCM82633A0043527",
+   "vin": "1HGCM82633A004352",
+   "hasErrors": false
+  },
+  {
+   "input": "911HGCM82633A00435271",
+   "vin": null,
+   "hasErrors": true
+  },
+  {
+   "input": "1HGCM82633A00435",
+   "vin": null,
+   "hasErrors": true
+  }
+ ]
+}

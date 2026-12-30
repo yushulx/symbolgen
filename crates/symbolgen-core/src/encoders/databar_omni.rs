@@ -160,6 +160,20 @@ pub fn encode_rss14_core(
     format: DataBarRssFormat,
     sym: SymbologyId,
 ) -> EncodeResult<Symbol> {
+    encode_rss14_linked(text, format, sym, false)
+}
+
+/// Encodes a GTIN as a GS1 DataBar symbol with an explicit linkage flag.
+///
+/// The linkage flag is set to `true` when the symbol is the linear component of a
+/// GS1 Composite symbol (GS1 General Specifications §5.11); it changes only the
+/// value encoded by the four data characters, not the symbol geometry.
+pub fn encode_rss14_linked(
+    text: &str,
+    format: DataBarRssFormat,
+    sym: SymbologyId,
+    linkage: bool,
+) -> EncodeResult<Symbol> {
     let trimmed = text.trim();
     let digits_str: String = if trimmed.starts_with("(01)") {
         trimmed[4..].to_string()
@@ -194,9 +208,9 @@ pub fn encode_rss14_core(
         }
         full14.truncate(13);
     }
-    // Build binval: [linkage(0)] + 13 GTIN digits (indices 0..13 -> 14 elements).
+    // Build binval: [linkage] + 13 GTIN digits (indices 0..13 -> 14 elements).
     let mut binval: Vec<i64> = Vec::with_capacity(14);
-    binval.push(0); // linkage flag (false)
+    binval.push(if linkage { 1 } else { 0 });
     binval.extend_from_slice(&full14);
     for i in 0..=12usize {
         let next_add = (binval[i] % 4_537_077) * 10;
@@ -317,6 +331,7 @@ pub fn encode_rss14_core(
                     group: SegmentGroup::Data,
                     runs: Vec::new(),
                     cells: Vec::new(),
+                    text: None,
                 }],
                 codewords: None,
                 meta: make_meta(47),

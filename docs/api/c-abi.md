@@ -27,8 +27,8 @@ and [iOS](../platforms/ios.md) guides.
 
 | Producer | Result | Release with |
 | --- | --- | --- |
-| `symbolgen_version`, `symbolgen_list_symbologies`, `symbolgen_encode_json`, `symbolgen_render_svg`, `symbolgen_module_matrix_json`, `symbolgen_last_error`, all `symbolgen_payload_*` | `char *` | `symbolgen_free_string(ptr)` |
-| `symbolgen_render_png` | `SymbolGenBuffer { data, len }` | `symbolgen_free_buffer(buf)` |
+| `symbolgen_version`, `symbolgen_list_symbologies`, `symbolgen_encode_json`, `symbolgen_render_svg`, `symbolgen_module_matrix_json`, `symbolgen_last_error`, all `symbolgen_payload_*`, all `symbolgen_synth_*` text results | `char *` | `symbolgen_free_string(ptr)` |
+| `symbolgen_render_png`, `symbolgen_synth_*_sample_png`, `symbolgen_synth_*_zip`, `symbolgen_synth_taxstamp_render` | `SymbolGenBuffer { data, len }` | `symbolgen_free_buffer(buf)` |
 | `symbolgen_render_rgba` | `SymbolGenRgba { width, height, data, len }` | `symbolgen_free_rgba(img)` |
 | Inputs (`const char *`) | borrowed | caller owns; never freed by SymbolGen |
 
@@ -61,8 +61,8 @@ alpha last). The renderer produces an opaque white background by default.
 | Function | Result |
 | --- | --- |
 | `char *symbolgen_version(void)` | Library version string, for example `"0.2.0"`. |
-| `char *symbolgen_list_symbologies(void)` | JSON array of the 49 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
-| `SYMBOLGEN_SYMBOLOGY_*` macros | One string-constant macro per canonical symbology name in `symbolgen.h` (`SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"`, `SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"`, ...), plus `SYMBOLGEN_SYMBOLOGY_COUNT`; see [symbologies.md](symbologies.md#the-49-symbologies). |
+| `char *symbolgen_list_symbologies(void)` | JSON array of the 50 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
+| `SYMBOLGEN_SYMBOLOGY_*` macros | One string-constant macro per canonical symbology name in `symbolgen.h` (`SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"`, `SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"`, ...), plus `SYMBOLGEN_SYMBOLOGY_COUNT`; see [symbologies.md](symbologies.md#the-50-symbologies). |
 | `char *symbolgen_payload_profiles(void)` | JSON array of payload profiles with `id`, `description` and suggested `symbologies`. |
 | `char *symbolgen_last_error(void)` | Thread-local message of the last failed call, or `NULL` when none is recorded. |
 
@@ -92,6 +92,39 @@ On failure the binary functions return `-1` and leave `out` untouched; call
 | `char *symbolgen_payload_expected(const char *profile, const char *fields_json)` | Ground-truth expected fields JSON, kept separate from parser output. |
 
 See [Payload profiles](payload-profiles.md) for profile names, field names and result shapes.
+
+### Synth datasets and scenes
+
+Session functions take an opaque `SymbolGenSynthSession *` opened from a spec JSON string and
+released with the matching `*_close` function (`NULL` is ignored). All sessions are independent
+and may run on different threads/workers.
+
+| Function | Result |
+| --- | --- |
+| `char *symbolgen_synth_version(void)` | Synth module version string. |
+| `char *symbolgen_synth_barcode_backgrounds(void)` | JSON array of built-in background names. |
+| `SymbolGenSynthSession *symbolgen_synth_barcode_open(const char *spec_json)` | Barcode dataset session. |
+| `uint32_t symbolgen_synth_barcode_count(session)` | Sample count. |
+| `int32_t symbolgen_synth_barcode_add_background(session, const char *name, const uint8_t *data, size_t len)` | Registers PNG/WebP background bytes. |
+| `char *symbolgen_synth_barcode_seed_json(session)` | `{ "seedHash", "spec" }`. |
+| `char *symbolgen_synth_barcode_sample_meta(session, uint32_t index)` | Sample metadata JSON. |
+| `int32_t symbolgen_synth_barcode_sample_png(session, uint32_t index, SymbolGenBuffer *out)` | PNG bytes. |
+| `int32_t symbolgen_synth_barcode_import_sample(session, uint32_t index, const char *meta_json, const uint8_t *png, size_t png_len)` | Imports a sample generated in another session. |
+| `char *symbolgen_synth_barcode_annotations(session)` | `barcode-benchmark/1.0` JSON. |
+| `int32_t symbolgen_synth_barcode_zip(session, SymbolGenBuffer *out)` | STORE-only ZIP archive. |
+| `void symbolgen_synth_barcode_close(session)` | Releases the session. |
+| `SymbolGenSynthSession *symbolgen_synth_mrz_open(const char *spec_json)` | MRZ dataset session. |
+| `uint32_t symbolgen_synth_mrz_count(session)` | Sample count. |
+| `char *symbolgen_synth_mrz_seed_json(session)` | `{ "seedHash" }`. |
+| `char *symbolgen_synth_mrz_plan(session, uint32_t index)` | Identity/MRZ/page plan JSON. |
+| `char *symbolgen_synth_mrz_render_sample(session, uint32_t index, const uint8_t *rgba, size_t rgba_len, uint32_t width, uint32_t height, const char *mrz_rect_json)` | Applies degradations and returns sample JSON. |
+| `int32_t symbolgen_synth_mrz_sample_png(session, uint32_t index, SymbolGenBuffer *out)` | PNG bytes. |
+| `char *symbolgen_synth_mrz_annotations(session)` | `mrz-benchmark/1.0` JSON. |
+| `int32_t symbolgen_synth_mrz_zip(session, SymbolGenBuffer *out)` | STORE-only ZIP archive. |
+| `void symbolgen_synth_mrz_close(session)` | Releases the session. |
+| `char *symbolgen_synth_taxstamp_render(const char *request_json, const uint8_t *background, size_t background_len, const uint8_t *symbol_png, size_t symbol_len, SymbolGenBuffer *out_png)` | Renders a tax-stamp scene; PNG bytes go to `out_png`, metadata JSON is returned. |
+
+See [synth.md](synth.md#native-bindings-c-abi-and-jni) for the request/annotation shapes.
 
 ## Request JSON
 
@@ -263,6 +296,7 @@ if (!svg) {
 
 ## JNI bridge
 
-Building `symbolgen-ffi` with the `jni-bridge` feature adds JNI exports for the Java wrapper
-`com.symbolgen.SymbolGen` (used by the Android release archive). The C ABI symbols remain
-available in the same shared library. See the [Android guide](../platforms/android.md).
+Building `symbolgen-ffi` with the `jni-bridge` feature adds JNI exports for the Java wrappers
+`com.symbolgen.SymbolGen` and `com.symbolgen.SymbolGenSynth` (used by the Android release archive).
+The synth JNI entries are present when the default `synth` feature is enabled. The C ABI symbols
+remain available in the same shared library. See the [Android guide](../platforms/android.md).

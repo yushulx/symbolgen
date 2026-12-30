@@ -2100,6 +2100,7 @@ pub fn encode_datamatrix_symbol(
             group: SegmentGroup::Function,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
         Segment {
             id: "data-region".into(),
@@ -2108,6 +2109,7 @@ pub fn encode_datamatrix_symbol(
             group: SegmentGroup::Data,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
     ];
 

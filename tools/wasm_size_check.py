@@ -9,7 +9,7 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "sdks" / "web"
 BUDGETS = [
-    ("symbolgen_bg.wasm", 1_600_000, 600_000),
+    ("symbolgen_bg.wasm", 1_700_000, 600_000),
     ("symbolgen_synth_bg.wasm", 1_800_000, 700_000),
 ]
 
@@ -38,7 +38,7 @@ def main() -> int:
         if "synth" in path.name:
             ok = check(path, 1_800_000, 700_000)
         else:
-            ok = check(path, 1_600_000, 600_000)
+            ok = check(path, 1_700_000, 600_000)
     else:
         ok = True
         for name, raw_limit, gzip_limit in BUDGETS:

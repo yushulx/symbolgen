@@ -95,6 +95,38 @@ let wasm_bindgen = (function(exports) {
             return ret >>> 0;
         }
         /**
+         * Imports a sample generated in another session (for example a Worker)
+         * so annotations and ZIP export reuse it without regenerating the image.
+         * @param {number} index
+         * @param {string} meta_json
+         * @param {Uint8Array | number[]} png
+         */
+        import_sample(index, meta_json, png) {
+            try {
+                const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+                const val3 = +index;
+                let ptr0, len0, ptr1, len1;
+                try {
+                    ptr0 = passStringToWasm0(meta_json, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                    len0 = WASM_VECTOR_LEN;
+                    ptr1 = passArray8ToWasm0(png, wasm.__wbindgen_export2);
+                    len1 = WASM_VECTOR_LEN;
+                } catch (e) {
+                    if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 1, 1); }
+                    if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+                    throw e;
+                }
+                wasm.synthbarcodesession_import_sample(retptr, this.__wbg_ptr, val3, ptr0, len0, ptr1, len1);
+                var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+                var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+                if (r1) {
+                    throw takeFromExternrefTable0(r0);
+                }
+            } finally {
+                wasm.__wbindgen_add_to_stack_pointer(16);
+            }
+        }
+        /**
          * @param {string} spec_json
          */
         constructor(spec_json) {

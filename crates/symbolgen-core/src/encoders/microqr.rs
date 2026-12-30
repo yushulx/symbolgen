@@ -952,6 +952,7 @@ pub fn encode_microqr_symbol(
             group: SegmentGroup::Function,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
         Segment {
             id: "data".into(),
@@ -960,6 +961,7 @@ pub fn encode_microqr_symbol(
             group: SegmentGroup::Data,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
     ];
 

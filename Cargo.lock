@@ -1029,6 +1029,7 @@ dependencies = [
 name = "symbolgen-ffi"
 version = "0.2.0"
 dependencies = [
+ "base64",
  "cbindgen",
  "jni",
  "serde",

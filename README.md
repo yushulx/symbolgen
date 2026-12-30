@@ -64,7 +64,7 @@ Mail (OneCode), Australia Post 4-State.
 All matrix encoders implement Reed-Solomon error correction, placement and masking in Rust and are
 verified against golden module matrices.
 
-The exact identifiers for all 49 symbologies (canonical JSON/CLI names, Rust `SymbologyId`
+The exact identifiers for all 50 symbologies (canonical JSON/CLI names, Rust `SymbologyId`
 variants and `SYMBOLGEN_SYMBOLOGY_*` C macros) are listed in
 [docs/api/symbologies.md](docs/api/symbologies.md). MRZ is a structured payload profile rather than
 a symbology: `build_payload("mrz", fields)` (Rust), `payload_build` (WASM), `symbolgen payload

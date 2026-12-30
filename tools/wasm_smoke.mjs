@@ -29,7 +29,7 @@ try {
   assert(/^\d+\.\d+\.\d+/.test(version), `unexpected version ${version}`);
 
   const symbologies = JSON.parse(wasm.list_symbologies());
-  assert(Array.isArray(symbologies) && symbologies.length === 49, 'expected 49 symbologies');
+  assert(Array.isArray(symbologies) && symbologies.length === 50, 'expected 50 symbologies');
   assert(symbologies.includes('patch') && symbologies.includes('qrcode'), 'missing patch/qrcode');
 
   const request = JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scale: 6, ecLevel: 'H' });

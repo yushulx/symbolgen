@@ -719,6 +719,86 @@ impl BarcodeDataset {
         Ok(())
     }
 
+    /// Imports a sample generated elsewhere (for example inside a Web Worker
+    /// session) so `annotations_json` and `build_zip` reuse it without
+    /// regenerating the image. `meta_json` must be the output of
+    /// [`BarcodeDataset::sample_meta_json`] for the same index.
+    pub fn import_sample(
+        &mut self,
+        index: usize,
+        meta_json: &str,
+        png: Vec<u8>,
+    ) -> Result<(), String> {
+        if index >= self.samples.len() {
+            return Err(format!("sample index {index} out of range"));
+        }
+        let meta: Value = serde_json::from_str(meta_json)
+            .map_err(|e| format!("invalid sample meta JSON: {e}"))?;
+        let number = |key: &str| -> Result<f64, String> {
+            meta.get(key)
+                .and_then(Value::as_f64)
+                .ok_or_else(|| format!("sample meta is missing numeric `{key}`"))
+        };
+        let name = meta
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or("sample meta is missing `name`")?
+            .to_string();
+        let background = meta
+            .get("background")
+            .and_then(Value::as_str)
+            .ok_or("sample meta is missing `background`")?
+            .to_string();
+        let degradations = meta
+            .get("degradations")
+            .and_then(Value::as_object)
+            .cloned()
+            .ok_or("sample meta is missing `degradations`")?;
+        let barcodes = meta
+            .get("barcodes")
+            .and_then(Value::as_array)
+            .cloned()
+            .ok_or("sample meta is missing `barcodes`")?;
+        let applied_map = meta
+            .get("applied")
+            .and_then(Value::as_object)
+            .ok_or("sample meta is missing `applied`")?;
+        let mut applied: BTreeMap<String, Option<f64>> = BTreeMap::new();
+        for (key, value) in applied_map {
+            applied.insert(key.clone(), value.as_f64());
+        }
+        let sample = BarcodeSample {
+            index: index as u32,
+            name,
+            width: number("width")? as u32,
+            height: number("height")? as u32,
+            png,
+            background,
+            degradations,
+            barcodes,
+            applied,
+            crop_requested: number("cropRequested")?,
+            frame_clamped: meta
+                .get("frameClamped")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            frame_requested: number("frameRequested")?,
+            module_reduced: meta
+                .get("moduleReduced")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            module_requested: number("moduleRequested")?,
+            pixels_per_module: number("pixelsPerModule")?,
+        };
+        for barcode in &sample.barcodes {
+            if let Some(payload) = barcode.get("payload").and_then(|v| v.as_str()) {
+                self.used.insert(payload.to_string());
+            }
+        }
+        self.samples[index] = Some(sample);
+        Ok(())
+    }
+
     /// Generates (or returns the cached) sample metadata as JSON.
     pub fn sample_meta_json(&mut self, index: usize) -> Result<String, String> {
         self.ensure_sample(index)?;

@@ -486,6 +486,7 @@ pub fn encode_pdf417_symbol(
             group,
             runs: cols,
             cells: Vec::new(),
+            text: None,
         });
     };
     for r in 0..p.rows {

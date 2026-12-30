@@ -9,7 +9,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-symbolgen-core = { path = "../symbolgen-core" }
+symbolgen-core = { path = "../symbolgen-core", version = "0.2.0" }
 serde.workspace = true
 serde_json.workspace = true
 png.workspace = true

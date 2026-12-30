@@ -150,6 +150,9 @@ pub enum SymbologyId {
     /// GS1-128 Composite symbol (linear GS1-128 + 2D composite component).
     #[serde(rename = "gs1-128composite")]
     Gs1_128Composite,
+    /// Generic GS1 Composite symbol: any supported linear component (GS1-128, EAN/UPC, DataBar) plus CC-A/B/C.
+    #[serde(rename = "gs1composite")]
+    Gs1Composite,
     /// TWAIN / Kodak PATCH code document separator (Patch 1, 2, 3, 4, 6 or T).
     #[serde(rename = "patch")]
     Patch,
@@ -209,6 +212,7 @@ impl SymbologyId {
             "kix" => Self::Kix,
             "auspost" => Self::AusPost,
             "gs1-128composite" | "gs1128composite" => Self::Gs1_128Composite,
+            "gs1composite" | "gs1-composite" => Self::Gs1Composite,
             "patch" | "patchcode" => Self::Patch,
             _ => return None,
         })
@@ -265,6 +269,7 @@ impl SymbologyId {
             Self::Kix => "kix",
             Self::AusPost => "auspost",
             Self::Gs1_128Composite => "gs1-128composite",
+            Self::Gs1Composite => "gs1composite",
             Self::Patch => "patch",
         }
     }
@@ -365,6 +370,7 @@ impl SymbologyId {
             Self::Code32 => "]A0",
             Self::Postnet | Self::Planet | Self::OneCode => "]X0",
             Self::Gs1_128Composite => "]C1",
+            Self::Gs1Composite => "]C1",
             Self::Patch => "",
         }
     }
@@ -378,6 +384,7 @@ impl SymbologyId {
             Self::DataMatrixRectangular => 4,
             Self::Pdf417 | Self::MicroPdf417 => 2,
             Self::Gs1_128Composite => 0,
+            Self::Gs1Composite => 0,
             Self::Aztec => 2,
             Self::DotCode | Self::Gs1DotCode => 4,
             Self::MaxiCode => 4,
@@ -408,6 +415,8 @@ pub enum SegmentRole {
     Start,
     Stop,
     Guard,
+    /// One interleaved digit pair (two digits sharing a set of bars and spaces).
+    Pair,
     Data,
     CheckDigit,
     Finder,
@@ -441,6 +450,10 @@ pub struct Segment {
     pub runs: Vec<usize>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cells: Vec<[usize; 2]>,
+    /// Character or value carried by this segment when it maps to one symbol character
+    /// (for example `"H"` for a Code 128 data character or `"05"` for a digit pair).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 /// Information about a single Reed-Solomon block before interleaving.

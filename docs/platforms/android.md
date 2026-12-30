@@ -19,8 +19,9 @@ symbolgen/
 ├── jniLibs/arm64-v8a/libsymbolgen.so
 ├── jniLibs/armeabi-v7a/libsymbolgen.so
 ├── jniLibs/x86_64/libsymbolgen.so
-├── java/com/symbolgen/SymbolGen.java     Java wrapper (JNI bindings + error checks)
-├── include/symbolgen.h                   C header for direct NDK usage
+├── java/com/symbolgen/SymbolGen.java        Java wrapper (JNI bindings + error checks)
+├── java/com/symbolgen/SymbolGenSynth.java   Dataset/scene wrapper (barcode/MRZ sessions, tax-stamp)
+├── include/symbolgen.h                      C header for direct NDK usage
 ├── README.md
 ├── LICENSE-MIT
 ├── LICENSE-APACHE
@@ -42,15 +43,18 @@ symbolgen/
 
    ```text
    app/src/main/java/com/symbolgen/SymbolGen.java
+   app/src/main/java/com/symbolgen/SymbolGenSynth.java
    ```
 
-   The JNI symbol names are derived from `com.symbolgen.SymbolGen`; do not rename or move the class
-   unless you rebuild the native library with matching names.
+   The JNI symbol names are derived from `com.symbolgen.SymbolGen` and
+   `com.symbolgen.SymbolGenSynth`; do not rename or move the classes unless you rebuild the native
+   library with matching names.
 
 3. Keep the wrapper when minifying (ProGuard/R8):
 
    ```text
    -keep class com.symbolgen.SymbolGen { *; }
+   -keep class com.symbolgen.SymbolGenSynth { *; }
    ```
 
 Minimum SDK 21. The wrapper calls `System.loadLibrary("symbolgen")` in its static initializer.
@@ -98,7 +102,7 @@ messages are per thread.
 | --- | --- | --- |
 | `version()` | `String` | Library version. |
 | `lastError()` | `String` | Last native error message (`""` when none). |
-| `listSymbologies()` | `String` | JSON array of the 49 supported symbology names. |
+| `listSymbologies()` | `String` | JSON array of the 50 supported symbology names. |
 | `encodeJson(requestJson)` | `String` | Structure-annotated `Symbol` JSON. |
 | `renderSvg(requestJson)` | `String` | SVG document string. |
 | `renderPng(requestJson)` | `byte[]` | PNG bytes (decode with `BitmapFactory` or save to a file). |
@@ -124,6 +128,41 @@ val fix = report.getJSONArray("issues").getJSONObject(0).getJSONObject("fix")
 val fixed = SymbolGen.payloadApplyFix(badFields, fix.toString())
 // fixed == {"vin":"1HGCM82633A004352"}
 ```
+
+## `com.symbolgen.SymbolGenSynth` API (datasets and scenes)
+
+`SymbolGenSynth` wraps the deterministic dataset engine (barcode/MRZ stress datasets) and the
+tax-stamp scene renderer. Sessions implement `AutoCloseable` and hold native memory until closed.
+
+```kotlin
+try {
+    SymbolGenSynth.openBarcodeSession(
+        """{"seed":"demo","samples":4,"symbols":2}""",
+        mapOf("concrete" to File(dir, "concrete.webp").readBytes())
+    ).use { session ->
+        val meta = session.sampleMetaJson(0)
+        val png = session.samplePng(0)
+        val zip = session.buildZip()
+        // session.importSample(index, metaJson, pngBytes) accepts samples rendered in workers.
+    }
+} catch (error: IllegalStateException) {
+    Log.e("SymbolGen", error.message ?: "synth failed")
+}
+```
+
+| Method | Returns | Description |
+| --- | --- | --- |
+| `version()` | `String` | Synth module version. |
+| `lastError()` | `String` | Last native error message. |
+| `barcodeBackgrounds()` | `String` | JSON array of the 36 built-in background names. |
+| `openBarcodeSession(specJson)` / `openBarcodeSession(specJson, backgrounds)` | `BarcodeSession` | Opens a barcode dataset and optionally registers background artwork. |
+| `BarcodeSession.count()` | `int` | Sample count. |
+| `BarcodeSession.addBackground(name, bytes)` | `void` | Registers compressed PNG/WebP background bytes. |
+| `BarcodeSession.sampleMetaJson(index)` / `samplePng(index)` | `String` / `byte[]` | Sample metadata and PNG bytes. |
+| `BarcodeSession.importSample(index, metaJson, png)` | `void` | Reuses a sample rendered in another session/thread. |
+| `BarcodeSession.annotationsJson()` / `buildZip()` | `String` / `byte[]` | `barcode-benchmark/1.0` JSON and STORE-only ZIP archive. |
+| `openMrzSession(specJson)` | `MrzSession` | Opens an MRZ dataset session (`count`, `seedJson`, `planJson`, `renderSample(index, rgba, width, height, mrzRectJson)`, `samplePng`, `annotationsJson`, `buildZip`). |
+| `renderTaxstamp(requestJson, background, symbolPng)` | `TaxstampResult` | Renders a tax-stamp scene; `result.png` and `result.metaJson`. |
 
 ## Direct NDK usage (C ABI)
 

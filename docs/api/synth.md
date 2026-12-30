@@ -2,13 +2,15 @@
 
 `symbolgen-synth` turns encoded symbols and background artwork into reproducible test images
 that carry computed ground truth. It is pure Rust, compiles for the same six platforms as the
-core SDK, and is exposed in three ways:
+core SDK, and is exposed through these surfaces:
 
 | Surface | Entry point |
 | --- | --- |
 | Rust | `symbolgen-synth` crate (or `symbolgen` with the `synth` feature, re-exported as `symbolgen::synth`) |
 | CLI | `symbolgen dataset barcode ...` |
-| WebAssembly | `symbolgen_synth_bg.wasm` + `symbolgen-synth-global.js` (`window.SymbolGenSynth`) |
+| WebAssembly | `symbolgen_synth_bg.wasm` + `symbolgen-synth-global.js` (`window.SymbolGenSynth`, optional Worker pool) |
+| C ABI | `symbolgen_synth_*` functions in `include/symbolgen.h` (session handles, JSON and buffer outputs) |
+| JNI / Android | `com.symbolgen.SymbolGenSynth` (barcode/MRZ sessions, tax-stamp render) |
 
 The base WebAssembly bundle does not include the synth engine. Pages load
 `symbolgen-synth-global.js` separately and the wrapper requests `symbolgen_synth_glue.js` and
@@ -140,18 +142,35 @@ directory; `--zip` writes the STORE archive.
 
 ```js
 const session = await SymbolGenSynth.openBarcodeSession(spec, {
-  backgroundsBaseUrl: new URL('backgrounds/', location.href).href
+  backgroundsBaseUrl: new URL('backgrounds/', location.href).href,
+  workers: 'auto'                       // optional parallel Worker pool
 });
-const sample = await session.sample(0);   // { meta, png, blob }
-const annotation = await session.annotations();
-const zipBytes = await session.buildZip();
+const samples = await session.generateAllAsync((done, total) => console.log(done, '/', total));
+const annotation = session.annotations();
+const zipBytes = await session.buildZipAsync();
 session.dispose();
 ```
 
 `openBarcodeSession` preloads the 36 background WebPs when `backgroundsBaseUrl` is supplied
 (missing files are skipped). Low-level wasm exports are `SynthBarcodeSession` (constructor with
 a spec JSON string, `count`, `add_background`, `sample_meta_json`, `sample_png`,
-`annotations_json`, `build_zip`) and `barcode_background_names_json`.
+`import_sample(index, meta_json, png)`, `annotations_json`, `build_zip`) and
+`barcode_background_names_json`.
+
+### Parallel Worker pool
+
+The classic-script wrapper can spread barcode sample rendering across Web Workers
+(`navigator.hardwareConcurrency - 1`, clamped to 4, when `workers: 'auto'` or omitted for the
+async methods; pass `workers: 0` to stay on the main thread). `session.generateAllAsync(onProgress)`
+creates a pool of blob Workers, each loading its own `symbolgen_synth_glue.js` +
+`symbolgen_synth_bg.wasm` session, hands out sample indices dynamically and imports every
+returned sample back into the main session with `import_sample`. Annotations and ZIP export then
+reuse the imported samples without re-rendering. When Workers or blob URLs are blocked (for
+example by a strict CSP) the wrapper logs a warning and falls back to the main-thread loop.
+
+`session.workers` reports the resolved pool size (0 when the main-thread path is used). MRZ
+datasets keep the two-phase flow on the main thread because the document face is rendered by the
+host page before `render_sample` is called.
 
 ## MRZ datasets (`mrz-benchmark/1.0`)
 
@@ -266,6 +285,42 @@ const { png, meta } = await SymbolGenSynth.taxStampRender(request, backgroundByt
 
 The low-level wasm export is `taxstamp_render(request_json, background_bytes, symbol_png)`,
 returning a `SynthRenderResult` with `get_png()` and `get_meta_json()`.
+
+## Native bindings (C ABI and JNI)
+
+Every dataset session is an opaque handle (`SymbolGenSynthSession *`) released with its
+`*_close` function; text outputs use `char *` + `symbolgen_free_string`, binary outputs use
+`SymbolGenBuffer` + `symbolgen_free_buffer`.
+
+| C function | Result |
+| --- | --- |
+| `char *symbolgen_synth_version(void)` | Synth module version string. |
+| `char *symbolgen_synth_barcode_backgrounds(void)` | JSON array of the 36 built-in background names. |
+| `SymbolGenSynthSession *symbolgen_synth_barcode_open(const char *spec_json)` | Opens a barcode dataset session (`NULL` + `symbolgen_last_error()` on failure). |
+| `uint32_t symbolgen_synth_barcode_count(SymbolGenSynthSession *session)` | Sample count. |
+| `int32_t symbolgen_synth_barcode_add_background(session, const char *name, const uint8_t *data, size_t len)` | Registers PNG/WebP background bytes. |
+| `char *symbolgen_synth_barcode_seed_json(session)` | `{ "seedHash", "spec" }`. |
+| `char *symbolgen_synth_barcode_sample_meta(session, uint32_t index)` | Sample metadata JSON. |
+| `int32_t symbolgen_synth_barcode_sample_png(session, uint32_t index, SymbolGenBuffer *out)` | PNG bytes. |
+| `int32_t symbolgen_synth_barcode_import_sample(session, uint32_t index, const char *meta_json, const uint8_t *png, size_t png_len)` | Imports a sample rendered elsewhere (Worker/thread). |
+| `char *symbolgen_synth_barcode_annotations(session)` | `barcode-benchmark/1.0` JSON. |
+| `int32_t symbolgen_synth_barcode_zip(session, SymbolGenBuffer *out)` | STORE-only ZIP archive. |
+| `void symbolgen_synth_barcode_close(session)` | Releases the session. |
+| `SymbolGenSynthSession *symbolgen_synth_mrz_open(const char *spec_json)` | Opens an MRZ dataset session. |
+| `uint32_t symbolgen_synth_mrz_count(session)` | Sample count. |
+| `char *symbolgen_synth_mrz_seed_json(session)` | `{ "seedHash" }`. |
+| `char *symbolgen_synth_mrz_plan(session, uint32_t index)` | Identity/MRZ/page plan JSON. |
+| `char *symbolgen_synth_mrz_render_sample(session, uint32_t index, const uint8_t *rgba, size_t rgba_len, uint32_t width, uint32_t height, const char *mrz_rect_json)` | Applies the degradation pipeline and returns sample JSON. |
+| `int32_t symbolgen_synth_mrz_sample_png(session, uint32_t index, SymbolGenBuffer *out)` | PNG bytes. |
+| `char *symbolgen_synth_mrz_annotations(session)` | `mrz-benchmark/1.0` JSON. |
+| `int32_t symbolgen_synth_mrz_zip(session, SymbolGenBuffer *out)` | STORE-only ZIP archive. |
+| `void symbolgen_synth_mrz_close(session)` | Releases the session. |
+| `char *symbolgen_synth_taxstamp_render(const char *request_json, const uint8_t *background, size_t background_len, const uint8_t *symbol_png, size_t symbol_len, SymbolGenBuffer *out_png)` | Renders a tax-stamp scene, writes PNG bytes to `out_png` and returns metadata JSON. |
+
+The synth C ABI is compiled in by default (`synth` feature of `symbolgen-ffi`; disable with
+`--no-default-features` for a core-only library). On Android the same library exports the JNI
+entries behind `com.symbolgen.SymbolGenSynth` (`openBarcodeSession`, `openMrzSession`,
+`renderTaxstamp`, with `AutoCloseable` `BarcodeSession` / `MrzSession` wrappers).
 
 ## Building the synth WebAssembly bundle
 

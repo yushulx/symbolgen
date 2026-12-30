@@ -2,7 +2,7 @@
 
 SymbolGen generates two related kinds of things:
 
-1. **Barcode / symbol symbols** — the 49 symbologies listed below, identified by a canonical
+1. **Barcode / symbol symbols** — the 50 symbologies listed below, identified by a canonical
    name such as `qrcode`, `gs1-128` or `patch`. The same name is used in Rust
    (`SymbologyId`), JSON requests (`"symbology"`), the CLI (`--symbology`) and WebAssembly.
 2. **Structured documents and payloads** — the 8 payload profiles such as `mrz`, `aamva`,
@@ -14,7 +14,7 @@ SymbolGen generates two related kinds of things:
 | Where | Constant / definition |
 | --- | --- |
 | Rust | `symbolgen::SymbologyId` (re-exported from `symbolgen-core`), variants in the table below |
-| C ABI | `SYMBOLGEN_SYMBOLOGY_*` macros in `crates/symbolgen-ffi/include/symbolgen.h`, plus `SYMBOLGEN_SYMBOLOGY_COUNT` (49) and `symbolgen_list_symbologies()` |
+| C ABI | `SYMBOLGEN_SYMBOLOGY_*` macros in `crates/symbolgen-ffi/include/symbolgen.h`, plus `SYMBOLGEN_SYMBOLOGY_COUNT` (50) and `symbolgen_list_symbologies()` |
 | WebAssembly | `list_symbologies()` / `listSymbologies()` returns the canonical-name array |
 | JSON / CLI | the canonical-name string, for example `{"symbology":"qrcode"}` or `--symbology patch` |
 
@@ -28,7 +28,7 @@ char *png_json = symbolgen_encode_json(
     "{\"symbology\":\"" SYMBOLGEN_SYMBOLOGY_QRCODE "\",\"text\":\"HELLO\",\"scale\":8}");
 ```
 
-### The 49 symbologies
+### The 50 symbologies
 
 | Canonical name | Rust `SymbologyId` | C macro | Category | Notes |
 | --- | --- | --- | --- | --- |
@@ -55,7 +55,8 @@ char *png_json = symbolgen_encode_json(
 | `code128b` | `Code128B` | `SYMBOLGEN_SYMBOLOGY_CODE128B` | Logistics 1D | Code 128 subset B |
 | `code128c` | `Code128C` | `SYMBOLGEN_SYMBOLOGY_CODE128C` | Logistics 1D | Code 128 subset C |
 | `gs1-128` | `Gs1_128` | `SYMBOLGEN_SYMBOLOGY_GS1_128` | GS1 1D | GS1-128 (UCC/EAN-128), AIM identifier `]C1` |
-| `gs1-128composite` | `Gs1_128Composite` | `SYMBOLGEN_SYMBOLOGY_GS1_128COMPOSITE` | GS1 composite | GS1-128 linear component plus CC-A/CC-B/CC-C (`ccVersion`, `ccColumns`) |
+| `gs1-128composite` | `Gs1_128Composite` | `SYMBOLGEN_SYMBOLOGY_GS1_128COMPOSITE` | GS1 composite | GS1-128 linear component plus CC-A/CC-B/CC-C (`ccVersion`, `ccColumns`); input `linear|composite` |
+| `gs1composite` | `Gs1Composite` | `SYMBOLGEN_SYMBOLOGY_GS1COMPOSITE` | GS1 composite | Generic GS1 Composite: linear component `gs1-128`, `ean13`, `upca`, `ean8`, `upce`, `databaromni` or `databartruncated` plus CC-A/CC-B (CC-C for GS1-128 only); input `linear-symbology|linear|composite` or `linear|composite` (GS1-128) |
 | `code39` | `Code39` | `SYMBOLGEN_SYMBOLOGY_CODE39` | General 1D | Code 39 |
 | `code93` | `Code93` | `SYMBOLGEN_SYMBOLOGY_CODE93` | General 1D | Code 93 |
 | `rationalizedCodabar` | `Codabar` | `SYMBOLGEN_SYMBOLOGY_RATIONALIZEDCODABAR` | General 1D | Codabar / NW-7 (aliases `codabar`, `nw7`) |
@@ -93,7 +94,7 @@ that payload is displayed.
 
 | Profile id | Generates | Recommended carriers / use | Full field reference |
 | --- | --- | --- | --- |
-| `gs1` | GS1 AI element strings and Digital Link URIs | `gs1-128`, `gs1datamatrix`, `gs1qrcode`, `gs1dotcode`, `gs1-128composite` | [payload-profiles.md#gs1](payload-profiles.md#gs1) |
+| `gs1` | GS1 AI element strings and Digital Link URIs | `gs1-128`, `gs1datamatrix`, `gs1qrcode`, `gs1dotcode`, `gs1-128composite`, `gs1composite` | [payload-profiles.md#gs1](payload-profiles.md#gs1) |
 | `aamva` | AAMVA DL/ID payloads (v8/v9/v10, 71 jurisdictions) | `pdf417` | [payload-profiles.md#aamva](payload-profiles.md#aamva) |
 | `bcbp` | IATA Resolution 792 boarding pass payloads (optional ECDSA P-256 signing) | `pdf417`, `azteccode`, `qrcode`, `datamatrix` | [payload-profiles.md#bcbp](payload-profiles.md#bcbp) |
 | `emv` | EMVCo Merchant-Presented Mode TLV payloads with CRC-16 | `qrcode` | [payload-profiles.md#emv](payload-profiles.md#emv) |

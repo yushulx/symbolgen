@@ -18,105 +18,677 @@ pub fn check_digit(data: &str) -> char {
     char::from_digit(total % 10, 10).unwrap_or('0')
 }
 
-/// Basic ICAO Doc 9303 Part 3 Latin transliteration for common diacritics and Cyrillic.
-fn transliterate_char(c: char) -> Option<&'static str> {
-    Some(match c {
-        'A'..='Z' | '0'..='9' | '<' => return None,
-        'a'..='z' => return None,
-        'Ä' | 'À' | 'Á' | 'Â' | 'Ã' | 'Å' | 'Ā' => "A",
-        'ä' | 'à' | 'á' | 'â' | 'ã' | 'å' | 'ā' => "A",
-        'Æ' => "AE",
-        'æ' => "AE",
-        'Ç' | 'Ć' | 'Č' => "C",
-        'ç' | 'ć' | 'č' => "C",
-        'Ð' | 'Ď' | 'Đ' => "D",
-        'ð' | 'ď' | 'đ' => "D",
-        'É' | 'È' | 'Ê' | 'Ë' | 'Ē' | 'Ė' | 'Ę' | 'Ě' => "E",
-        'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => "E",
-        'Ğ' => "G",
-        'ğ' => "G",
-        'Í' | 'Ì' | 'Î' | 'Ï' | 'Ī' | 'Į' | 'İ' => "I",
-        'í' | 'ì' | 'î' | 'ï' | 'ī' | 'į' | 'ı' => "I",
-        'Ł' => "L",
-        'ł' => "L",
-        'Ñ' | 'Ń' | 'Ň' => "N",
-        'ñ' | 'ń' | 'ň' => "N",
-        'Ö' | 'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ø' | 'Ō' | 'Ő' => "OE",
-        'ö' | 'ò' | 'ó' | 'ô' | 'õ' | 'ø' | 'ō' | 'ő' => "OE",
-        'Œ' => "OE",
-        'œ' => "OE",
-        'Ř' => "R",
-        'ř' => "R",
-        'Ś' | 'Š' | 'Ş' => "S",
-        'ś' | 'š' | 'ş' => "S",
-        'ß' => "SS",
-        'Ť' | 'Ţ' => "T",
-        'ť' | 'ţ' => "T",
-        'Ü' | 'Ù' | 'Ú' | 'Û' | 'Ū' | 'Ů' | 'Ű' => "UE",
-        'ü' | 'ù' | 'ú' | 'û' | 'ū' | 'ů' | 'ű' => "UE",
-        'Ý' => "Y",
-        'ý' => "Y",
-        'Ź' | 'Ż' | 'Ž' => "Z",
-        'ź' | 'ż' | 'ž' => "Z",
-        'Þ' => "TH",
-        'þ' => "TH",
-        // Cyrillic (Russian/Ukrainian/Belarusian/Bulgarian/Serbian basics)
-        'А' | 'а' => "A",
-        'Б' | 'б' => "B",
-        'В' | 'в' => "V",
-        'Г' | 'г' => "G",
-        'Д' | 'д' => "D",
-        'Е' | 'е' => "E",
-        'Ё' | 'ё' => "E",
-        'Ж' | 'ж' => "ZH",
-        'З' | 'з' => "Z",
-        'И' | 'и' => "I",
-        'Й' | 'й' => "I",
-        'К' | 'к' => "K",
-        'Л' | 'л' => "L",
-        'М' | 'м' => "M",
-        'Н' | 'н' => "N",
-        'О' | 'о' => "O",
-        'П' | 'п' => "P",
-        'Р' | 'р' => "R",
-        'С' | 'с' => "S",
-        'Т' | 'т' => "T",
-        'У' | 'у' => "U",
-        'Ф' | 'ф' => "F",
-        'Х' | 'х' => "KH",
-        'Ц' | 'ц' => "TS",
-        'Ч' | 'ч' => "CH",
-        'Ш' | 'ш' => "SH",
-        'Щ' | 'щ' => "SHCH",
-        'Ъ' | 'ъ' => "IE",
-        'Ы' | 'ы' => "Y",
-        'Ь' | 'ь' => "",
-        'Э' | 'э' => "E",
-        'Ю' | 'ю' => "IU",
-        'Я' | 'я' => "IA",
-        'Є' | 'є' => "IE",
-        'І' | 'і' => "I",
-        'Ї' | 'ї' => "YI",
-        'Ґ' | 'ґ' => "G",
-        _ => return None,
-    })
+/// ICAO Doc 9303 Part 3 §6.A transliteration of multinational Latin-based characters.
+///
+/// Variants are listed in the order the standard gives them (for the five rows that allow
+/// a choice by the issuing State).
+const ICAO_TABLE_A: &[(char, &[&str])] = &[
+    ('\u{00C0}', &["A"]),              // À  A grave
+    ('\u{00C1}', &["A"]),              // Á  A acute
+    ('\u{00C2}', &["A"]),              // Â  A circumflex
+    ('\u{00C3}', &["A"]),              // Ã  A tilde
+    ('\u{00C4}', &["AE", "A"]),        // Ä  A diaeresis
+    ('\u{00C5}', &["AA", "A"]),        // Å  A ring above
+    ('\u{00C6}', &["AE"]),             // Æ  ligature AE
+    ('\u{00C7}', &["C"]),              // Ç  C cedilla
+    ('\u{00C8}', &["E"]),              // È  E grave
+    ('\u{00C9}', &["E"]),              // É  E acute
+    ('\u{00CA}', &["E"]),              // Ê  E circumflex
+    ('\u{00CB}', &["E"]),              // Ë  E diaeresis
+    ('\u{00CC}', &["I"]),              // Ì  I grave
+    ('\u{00CD}', &["I"]),              // Í  I acute
+    ('\u{00CE}', &["I"]),              // Î  I circumflex
+    ('\u{00CF}', &["I"]),              // Ï  I diaeresis
+    ('\u{00D0}', &["D"]),              // Ð  Eth
+    ('\u{00D1}', &["N", "NXX"]),       // Ñ  N tilde
+    ('\u{00D2}', &["O"]),              // Ò  O grave
+    ('\u{00D3}', &["O"]),              // Ó  O acute
+    ('\u{00D4}', &["O"]),              // Ô  O circumflex
+    ('\u{00D5}', &["O"]),              // Õ  O tilde
+    ('\u{00D6}', &["OE", "O"]),        // Ö  O diaeresis
+    ('\u{00D8}', &["OE"]),             // Ø  O stroke
+    ('\u{00D9}', &["U"]),              // Ù  U grave
+    ('\u{00DA}', &["U"]),              // Ú  U acute
+    ('\u{00DB}', &["U"]),              // Û  U circumflex
+    ('\u{00DC}', &["UE", "UXX", "U"]), // Ü  U diaeresis
+    ('\u{00DD}', &["Y"]),              // Ý  Y acute
+    ('\u{00DE}', &["TH"]),             // Þ  Thorn (Iceland)
+    ('\u{0100}', &["A"]),              // Ā  A macron
+    ('\u{0102}', &["A"]),              // Ă  A breve
+    ('\u{0104}', &["A"]),              // Ą  A ogonek
+    ('\u{0106}', &["C"]),              // Ć  C acute
+    ('\u{0108}', &["C"]),              // Ĉ  C circumflex
+    ('\u{010A}', &["C"]),              // Ċ  C dot above
+    ('\u{010C}', &["C"]),              // Č  C caron
+    ('\u{010E}', &["D"]),              // Ď  D caron
+    ('\u{0110}', &["D"]),              // Đ  D stroke
+    ('\u{0112}', &["E"]),              // Ē  E macron
+    ('\u{0114}', &["E"]),              // Ĕ  E breve
+    ('\u{0116}', &["E"]),              // Ė  E dot above
+    ('\u{0118}', &["E"]),              // Ę  E ogonek
+    ('\u{011A}', &["E"]),              // Ě  E caron
+    ('\u{011C}', &["G"]),              // Ĝ  G circumflex
+    ('\u{011E}', &["G"]),              // Ğ  G breve
+    ('\u{0120}', &["G"]),              // Ġ  G dot above
+    ('\u{0122}', &["G"]),              // Ģ  G cedilla
+    ('\u{0124}', &["H"]),              // Ĥ  H circumflex
+    ('\u{0126}', &["H"]),              // Ħ  H stroke
+    ('\u{0128}', &["I"]),              // Ĩ  I tilde
+    ('\u{012A}', &["I"]),              // Ī  I macron
+    ('\u{012C}', &["I"]),              // Ĭ  I breve
+    ('\u{012E}', &["I"]),              // Į  I ogonek
+    ('\u{0130}', &["I"]),              // İ  I dot above
+    ('\u{0131}', &["I"]),              // ı  I without dot (Turkey)
+    ('\u{0132}', &["IJ"]),             // Ĳ  ligature IJ
+    ('\u{0134}', &["J"]),              // Ĵ  J circumflex
+    ('\u{0136}', &["K"]),              // Ķ  K cedilla
+    ('\u{0139}', &["L"]),              // Ĺ  L acute
+    ('\u{013B}', &["L"]),              // Ļ  L cedilla
+    ('\u{013D}', &["L"]),              // Ľ  L caron
+    ('\u{013F}', &["L"]),              // Ŀ  L middle dot
+    ('\u{0141}', &["L"]),              // Ł  L stroke
+    ('\u{0143}', &["N"]),              // Ń  N acute
+    ('\u{0145}', &["N"]),              // Ņ  N cedilla
+    ('\u{0147}', &["N"]),              // Ň  N caron
+    ('\u{014A}', &["N"]),              // Ŋ  Eng
+    ('\u{014C}', &["O"]),              // Ō  O macron
+    ('\u{014E}', &["O"]),              // Ŏ  O breve
+    ('\u{0150}', &["O"]),              // Ő  O double acute
+    ('\u{0152}', &["OE"]),             // Œ  ligature OE
+    ('\u{0154}', &["R"]),              // Ŕ  R acute
+    ('\u{0156}', &["R"]),              // Ŗ  R cedilla
+    ('\u{0158}', &["R"]),              // Ř  R caron
+    ('\u{015A}', &["S"]),              // Ś  S acute
+    ('\u{015C}', &["S"]),              // Ŝ  S circumflex
+    ('\u{015E}', &["S"]),              // Ş  S cedilla
+    ('\u{0160}', &["S"]),              // Š  S caron
+    ('\u{0162}', &["T"]),              // Ţ  T cedilla
+    ('\u{0164}', &["T"]),              // Ť  T caron
+    ('\u{0166}', &["T"]),              // Ŧ  T stroke
+    ('\u{0168}', &["U"]),              // Ũ  U tilde
+    ('\u{016A}', &["U"]),              // Ū  U macron
+    ('\u{016C}', &["U"]),              // Ŭ  U breve
+    ('\u{016E}', &["U"]),              // Ů  U ring above
+    ('\u{0170}', &["U"]),              // Ű  U double acute
+    ('\u{0172}', &["U"]),              // Ų  U ogonek
+    ('\u{0174}', &["W"]),              // Ŵ  W circumflex
+    ('\u{0176}', &["Y"]),              // Ŷ  Y circumflex
+    ('\u{0178}', &["Y"]),              // Ÿ  Y diaeresis
+    ('\u{0179}', &["Z"]),              // Ź  Z acute
+    ('\u{017B}', &["Z"]),              // Ż  Z dot above
+    ('\u{017D}', &["Z"]),              // Ž  Z caron
+    ('\u{1E9E}', &["SS"]),             // ẞ  double s (Germany)
+];
+
+/// ICAO Doc 9303 Part 3 §6.B Cyrillic characters: the base (Russian) column.
+///
+/// Language-conditional rows and the Ukrainian first-character forms are applied in
+/// [`icao_cyrillic_char`].
+const ICAO_TABLE_B: &[(char, &str)] = &[
+    ('\u{0401}', "E"),    // Ё   Belarusian = IO
+    ('\u{0402}', "D"),    // Ђ   (printed Ћ — glyph slip; U+0402 is Dje)
+    ('\u{0404}', "IE"),   // Є   Ukrainian first character = YE
+    ('\u{0405}', "DZ"),   // Ѕ
+    ('\u{0406}', "I"),    // І
+    ('\u{0407}', "I"),    // Ї   Ukrainian first character = YI
+    ('\u{0408}', "J"),    // Ј
+    ('\u{0409}', "LJ"),   // Љ
+    ('\u{040A}', "NJ"),   // Њ
+    ('\u{040C}', "K"),    // Ќ   Macedonian = KJ
+    ('\u{040E}', "U"),    // Ў   (printed lowercase — glyph slip)
+    ('\u{040F}', "DZ"),   // Џ   Macedonian = DJ
+    ('\u{0410}', "A"),    // А
+    ('\u{0411}', "B"),    // Б
+    ('\u{0412}', "V"),    // В
+    ('\u{0413}', "G"),    // Г   Belarusian, Serbian, Ukrainian = H
+    ('\u{0414}', "D"),    // Д
+    ('\u{0415}', "E"),    // Е
+    ('\u{0416}', "ZH"),   // Ж   Serbian = Z
+    ('\u{0417}', "Z"),    // З
+    ('\u{0418}', "I"),    // И   Ukrainian = Y
+    ('\u{0419}', "I"),    // Й   Ukrainian first character = Y
+    ('\u{041A}', "K"),    // К
+    ('\u{041B}', "L"),    // Л
+    ('\u{041C}', "M"),    // М
+    ('\u{041D}', "N"),    // Н
+    ('\u{041E}', "O"),    // О
+    ('\u{041F}', "P"),    // П
+    ('\u{0420}', "R"),    // Р
+    ('\u{0421}', "S"),    // С
+    ('\u{0422}', "T"),    // Т
+    ('\u{0423}', "U"),    // У
+    ('\u{0424}', "F"),    // Ф
+    ('\u{0425}', "KH"),   // Х   Serbian, Macedonian = H
+    ('\u{0426}', "TS"),   // Ц   Serbian, Macedonian = C
+    ('\u{0427}', "CH"),   // Ч   Serbian = C
+    ('\u{0428}', "SH"),   // Ш   Serbian = S
+    ('\u{0429}', "SHCH"), // Щ   Bulgarian = SHT
+    ('\u{042A}', "IE"),   // Ъ
+    ('\u{042B}', "Y"),    // Ы
+    ('\u{042D}', "E"),    // Э
+    ('\u{042E}', "IU"),   // Ю   Ukrainian first character = YU
+    ('\u{042F}', "IA"),   // Я   Ukrainian first character = YA
+    ('\u{046A}', "U"),    // Ѫ
+    ('\u{0474}', "Y"),    // Ѵ   (printed Latin V — glyph slip; U+0474 is Izhitsa)
+    ('\u{0490}', "G"),    // Ґ
+    ('\u{0492}', "G"),    // Ғ   Macedonian = GJ
+    ('\u{04BA}', "C"),    // Һ
+];
+
+/// Which of the ICAO 9303 §6.A alternatives to choose where a character has more than one
+/// recommended transliteration (the issuing State decides).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransliterationStyle {
+    /// Digraph/doubled form: Ä→AE, Å→AA, Ö→OE, Ü→UE (the default, e.g. German names).
+    Expanded,
+    /// Base letter only: Ä→A, Å→A, Ö→O, Ü→U, Ñ→N.
+    Simple,
+    /// Spanish-style suffix: Ñ→NXX, Ü→UXX; other rows follow the expanded form.
+    XxSuffix,
 }
 
-/// Transliterates a name into MRZ-legal characters, returning warnings for unmapped characters.
-pub fn sanitize_mrz_field(input: &str) -> (String, Vec<String>) {
+impl TransliterationStyle {
+    /// Parses `expanded`, `simple` or `xxsuffix` (case-insensitive).
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "" | "expanded" | "expand" | "default" => Some(Self::Expanded),
+            "simple" => Some(Self::Simple),
+            "xxsuffix" | "xx" | "xx_suffix" | "suffix" => Some(Self::XxSuffix),
+            _ => None,
+        }
+    }
+}
+
+/// Language column of the ICAO 9303 §6.B Cyrillic table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CyrillicLanguage {
+    /// The unnamed (base) column, effectively Russian.
+    Russian,
+    Belarusian,
+    Bulgarian,
+    Serbian,
+    Ukrainian,
+    Macedonian,
+}
+
+impl CyrillicLanguage {
+    /// Parses a language name such as `russian`, `ukrainian` or `serbian`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "" | "russian" | "ru" | "rus" => Some(Self::Russian),
+            "belarusian" | "belorussian" | "be" | "bel" => Some(Self::Belarusian),
+            "bulgarian" | "bg" | "bul" => Some(Self::Bulgarian),
+            "serbian" | "sr" | "srp" => Some(Self::Serbian),
+            "ukrainian" | "uk" | "ukr" => Some(Self::Ukrainian),
+            "macedonian" | "mk" | "mkd" => Some(Self::Macedonian),
+            _ => None,
+        }
+    }
+}
+
+/// Transliteration options used when sanitizing MRZ fields.
+#[derive(Debug, Clone, Copy)]
+pub struct TransliterationOptions {
+    pub style: TransliterationStyle,
+    pub cyrillic: CyrillicLanguage,
+    /// Use the built-in surname pinyin table for common Chinese characters.
+    pub pinyin: bool,
+}
+
+impl Default for TransliterationOptions {
+    fn default() -> Self {
+        Self {
+            style: TransliterationStyle::Expanded,
+            cyrillic: CyrillicLanguage::Russian,
+            pinyin: false,
+        }
+    }
+}
+
+/// Built-in pinyin readings for common Chinese surnames (surname context, e.g. 单→SHAN,
+/// 解→XIE, 曾→ZENG). Given names and other characters need caller-supplied pinyin
+/// (`surnameLatin` / `givenNamesLatin`) because homographs are ambiguous.
+const PINYIN_SURNAMES: &[(char, &str)] = &[
+    ('丁', "DING"),
+    ('万', "WAN"),
+    ('东', "DONG"),
+    ('严', "YAN"),
+    ('乌', "WU"),
+    ('乐', "YUE"),
+    ('乔', "QIAO"),
+    ('于', "YU"),
+    ('仇', "QIU"),
+    ('仰', "YANG"),
+    ('仲', "ZHONG"),
+    ('任', "REN"),
+    ('伊', "YI"),
+    ('伍', "WU"),
+    ('伏', "FU"),
+    ('何', "HE"),
+    ('余', "YU"),
+    ('侯', "HOU"),
+    ('俞', "YU"),
+    ('倪', "NI"),
+    ('傅', "FU"),
+    ('储', "CHU"),
+    ('元', "YUAN"),
+    ('党', "DANG"),
+    ('全', "QUAN"),
+    ('关', "GUAN"),
+    ('冉', "RAN"),
+    ('冯', "FENG"),
+    ('冷', "LENG"),
+    ('凌', "LING"),
+    ('刘', "LIU"),
+    ('利', "LI"),
+    ('劳', "LAO"),
+    ('包', "BAO"),
+    ('区', "OU"),
+    ('华', "HUA"),
+    ('卓', "ZHUO"),
+    ('单', "SHAN"),
+    ('卜', "BU"),
+    ('卢', "LU"),
+    ('印', "YIN"),
+    ('厉', "LI"),
+    ('叶', "YE"),
+    ('司', "SI"),
+    ('吉', "JI"),
+    ('向', "XIANG"),
+    ('吕', "LYU"),
+    ('吴', "WU"),
+    ('周', "ZHOU"),
+    ('和', "HE"),
+    ('唐', "TANG"),
+    ('国', "GUO"),
+    ('夏', "XIA"),
+    ('姚', "YAO"),
+    ('姜', "JIANG"),
+    ('姬', "JI"),
+    ('孔', "KONG"),
+    ('孙', "SUN"),
+    ('孟', "MENG"),
+    ('季', "JI"),
+    ('宁', "NING"),
+    ('安', "AN"),
+    ('宋', "SONG"),
+    ('宗', "ZONG"),
+    ('宣', "XUAN"),
+    ('宫', "GONG"),
+    ('宿', "SU"),
+    ('寇', "KOU"),
+    ('富', "FU"),
+    ('寿', "SHOU"),
+    ('封', "FENG"),
+    ('尚', "SHANG"),
+    ('尹', "YIN"),
+    ('居', "JU"),
+    ('屈', "QU"),
+    ('屠', "TU"),
+    ('山', "SHAN"),
+    ('崔', "CUI"),
+    ('左', "ZUO"),
+    ('巫', "WU"),
+    ('师', "SHI"),
+    ('席', "XI"),
+    ('常', "CHANG"),
+    ('平', "PING"),
+    ('庄', "ZHUANG"),
+    ('应', "YING"),
+    ('庞', "PANG"),
+    ('康', "KANG"),
+    ('廉', "LIAN"),
+    ('廖', "LIAO"),
+    ('张', "ZHANG"),
+    ('强', "QIANG"),
+    ('彭', "PENG"),
+    ('徐', "XU"),
+    ('惠', "HUI"),
+    ('成', "CHENG"),
+    ('戴', "DAI"),
+    ('房', "FANG"),
+    ('文', "WEN"),
+    ('方', "FANG"),
+    ('施', "SHI"),
+    ('时', "SHI"),
+    ('明', "MING"),
+    ('易', "YI"),
+    ('晏', "YAN"),
+    ('景', "JING"),
+    ('曲', "QU"),
+    ('曹', "CAO"),
+    ('曾', "ZENG"),
+    ('朱', "ZHU"),
+    ('朴', "PIAO"),
+    ('权', "QUAN"),
+    ('李', "LI"),
+    ('杜', "DU"),
+    ('杨', "YANG"),
+    ('杭', "HANG"),
+    ('林', "LIN"),
+    ('柏', "BAI"),
+    ('查', "ZHA"),
+    ('柯', "KE"),
+    ('柳', "LIU"),
+    ('柴', "CHAI"),
+    ('桂', "GUI"),
+    ('桑', "SANG"),
+    ('梁', "LIANG"),
+    ('梅', "MEI"),
+    ('樊', "FAN"),
+    ('欧', "OU"),
+    ('步', "BU"),
+    ('武', "WU"),
+    ('段', "DUAN"),
+    ('殷', "YIN"),
+    ('毕', "BI"),
+    ('毛', "MAO"),
+    ('江', "JIANG"),
+    ('池', "CHI"),
+    ('汤', "TANG"),
+    ('汪', "WANG"),
+    ('沈', "SHEN"),
+    ('沙', "SHA"),
+    ('洪', "HONG"),
+    ('浦', "PU"),
+    ('温', "WEN"),
+    ('游', "YOU"),
+    ('滕', "TENG"),
+    ('满', "MAN"),
+    ('潘', "PAN"),
+    ('焦', "JIAO"),
+    ('熊', "XIONG"),
+    ('燕', "YAN"),
+    ('牛', "NIU"),
+    ('牧', "MU"),
+    ('王', "WANG"),
+    ('班', "BAN"),
+    ('甄', "ZHEN"),
+    ('甘', "GAN"),
+    ('田', "TIAN"),
+    ('申', "SHEN"),
+    ('白', "BAI"),
+    ('皮', "PI"),
+    ('盖', "GE"),
+    ('盛', "SHENG"),
+    ('石', "SHI"),
+    ('祁', "QI"),
+    ('祖', "ZU"),
+    ('祝', "ZHU"),
+    ('秋', "QIU"),
+    ('秦', "QIN"),
+    ('程', "CHENG"),
+    ('穆', "MU"),
+    ('窦', "DOU"),
+    ('章', "ZHANG"),
+    ('童', "TONG"),
+    ('符', "FU"),
+    ('简', "JIAN"),
+    ('管', "GUAN"),
+    ('米', "MI"),
+    ('纪', "JI"),
+    ('缪', "MIAO"),
+    ('罗', "LUO"),
+    ('羊', "YANG"),
+    ('翁', "WENG"),
+    ('翟', "ZHAI"),
+    ('耿', "GENG"),
+    ('聂', "NIE"),
+    ('胡', "HU"),
+    ('胥', "XU"),
+    ('舒', "SHU"),
+    ('艾', "AI"),
+    ('芮', "RUI"),
+    ('苍', "CANG"),
+    ('苏', "SU"),
+    ('苗', "MIAO"),
+    ('范', "FAN"),
+    ('茹', "RU"),
+    ('荀', "XUN"),
+    ('荆', "JING"),
+    ('荣', "RONG"),
+    ('莫', "MO"),
+    ('萧', "XIAO"),
+    ('葛', "GE"),
+    ('董', "DONG"),
+    ('蒋', "JIANG"),
+    ('蒙', "MENG"),
+    ('蒲', "PU"),
+    ('蓝', "LAN"),
+    ('蔡', "CAI"),
+    ('薄', "BO"),
+    ('薛', "XUE"),
+    ('虞', "YU"),
+    ('袁', "YUAN"),
+    ('裘', "QIU"),
+    ('裴', "PEI"),
+    ('覃', "QIN"),
+    ('解', "XIE"),
+    ('詹', "ZHAN"),
+    ('计', "JI"),
+    ('许', "XU"),
+    ('诸', "ZHU"),
+    ('谈', "TAN"),
+    ('谢', "XIE"),
+    ('谭', "TAN"),
+    ('谷', "GU"),
+    ('贝', "BEI"),
+    ('贡', "GONG"),
+    ('费', "FEI"),
+    ('贺', "HE"),
+    ('贾', "JIA"),
+    ('赖', "LAI"),
+    ('赵', "ZHAO"),
+    ('路', "LU"),
+    ('车', "CHE"),
+    ('辛', "XIN"),
+    ('边', "BIAN"),
+    ('连', "LIAN"),
+    ('邓', "DENG"),
+    ('邢', "XING"),
+    ('邬', "WU"),
+    ('邱', "QIU"),
+    ('邵', "SHAO"),
+    ('邹', "ZOU"),
+    ('郁', "YU"),
+    ('郎', "LANG"),
+    ('郑', "ZHENG"),
+    ('郝', "HAO"),
+    ('郭', "GUO"),
+    ('都', "DU"),
+    ('金', "JIN"),
+    ('钟', "ZHONG"),
+    ('钱', "QIAN"),
+    ('闵', "MIN"),
+    ('闻', "WEN"),
+    ('阎', "YAN"),
+    ('阮', "RUAN"),
+    ('阴', "YIN"),
+    ('陆', "LU"),
+    ('陈', "CHEN"),
+    ('陶', "TAO"),
+    ('雷', "LEI"),
+    ('霍', "HUO"),
+    ('靳', "JIN"),
+    ('韦', "WEI"),
+    ('韩', "HAN"),
+    ('项', "XIANG"),
+    ('顾', "GU"),
+    ('颜', "YAN"),
+    ('饶', "RAO"),
+    ('马', "MA"),
+    ('骆', "LUO"),
+    ('高', "GAO"),
+    ('魏', "WEI"),
+    ('鲁', "LU"),
+    ('麻', "MA"),
+    ('黄', "HUANG"),
+    ('黎', "LI"),
+    ('齐', "QI"),
+    ('龙', "LONG"),
+    ('龚', "GONG"),
+];
+
+/// Pinyin for a common Chinese surname character.
+pub fn pinyin_surname(c: char) -> Option<&'static str> {
+    PINYIN_SURNAMES
+        .binary_search_by_key(&c, |&(cp, _)| cp)
+        .ok()
+        .map(|i| PINYIN_SURNAMES[i].1)
+}
+
+fn is_cjk(c: char) -> bool {
+    matches!(c as u32,
+        0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x2FA1F)
+}
+
+fn pick_latin_variant(
+    c: char,
+    variants: &[&'static str],
+    style: TransliterationStyle,
+) -> &'static str {
+    match (c, style) {
+        ('\u{00C4}', TransliterationStyle::Simple) => "A",
+        ('\u{00C5}', TransliterationStyle::Simple) => "A",
+        ('\u{00D1}', TransliterationStyle::Simple) => "N",
+        ('\u{00D6}', TransliterationStyle::Simple) => "O",
+        ('\u{00DC}', TransliterationStyle::Simple) => "U",
+        ('\u{00D1}', TransliterationStyle::XxSuffix) => "NXX",
+        ('\u{00DC}', TransliterationStyle::XxSuffix) => "UXX",
+        _ => variants[0],
+    }
+}
+
+const ASCII_UPPER: [&str; 26] = [
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S",
+    "T", "U", "V", "W", "X", "Y", "Z",
+];
+
+/// ICAO 9303 §6.A transliteration of a single Latin-based character, or `None` when the
+/// character is not in the table.
+pub fn icao_latin_char(c: char, style: TransliterationStyle) -> Option<&'static str> {
+    if c == 'ß' {
+        return Some("SS");
+    }
+    if c.is_ascii_uppercase() {
+        return Some(ASCII_UPPER[(c as u8 - b'A') as usize]);
+    }
+    if let Ok(idx) = ICAO_TABLE_A.binary_search_by_key(&c, |&(cp, _)| cp) {
+        return Some(pick_latin_variant(c, ICAO_TABLE_A[idx].1, style));
+    }
+    let upper = c.to_uppercase().collect::<Vec<char>>();
+    if upper.len() != 1 {
+        return None;
+    }
+    let u = upper[0];
+    if u.is_ascii_uppercase() {
+        return Some(ASCII_UPPER[(u as u8 - b'A') as usize]);
+    }
+    match ICAO_TABLE_A.binary_search_by_key(&u, |&(cp, _)| cp) {
+        Ok(idx) => Some(pick_latin_variant(u, ICAO_TABLE_A[idx].1, style)),
+        Err(_) => None,
+    }
+}
+
+/// ICAO 9303 §6.B transliteration of a single Cyrillic character for the given language
+/// column. `is_first` applies the five Ukrainian word-initial forms; the soft sign maps to
+/// the empty string (dropped, as on passports).
+pub fn icao_cyrillic_char(c: char, lang: CyrillicLanguage, is_first: bool) -> Option<&'static str> {
+    let upper = c.to_uppercase().collect::<Vec<char>>();
+    if upper.len() != 1 {
+        return None;
+    }
+    let u = upper[0];
+    if u == '\u{042C}' {
+        return Some("");
+    }
+    let idx = ICAO_TABLE_B.binary_search_by_key(&u, |&(cp, _)| cp).ok()?;
+    let base = ICAO_TABLE_B[idx].1;
+    use CyrillicLanguage::*;
+    let selected = match u {
+        '\u{0401}' if lang == Belarusian => "IO",
+        '\u{040C}' if lang == Macedonian => "KJ",
+        '\u{040F}' if lang == Macedonian => "DJ",
+        '\u{0413}' if matches!(lang, Belarusian | Serbian | Ukrainian) => "H",
+        '\u{0416}' if lang == Serbian => "Z",
+        '\u{0418}' if lang == Ukrainian => "Y",
+        '\u{0425}' if matches!(lang, Serbian | Macedonian) => "H",
+        '\u{0426}' if matches!(lang, Serbian | Macedonian) => "C",
+        '\u{0427}' if lang == Serbian => "C",
+        '\u{0428}' if lang == Serbian => "S",
+        '\u{0429}' if lang == Bulgarian => "SHT",
+        '\u{0492}' if lang == Macedonian => "GJ",
+        '\u{0404}' if lang == Ukrainian && is_first => "YE",
+        '\u{0407}' if lang == Ukrainian && is_first => "YI",
+        '\u{0419}' if lang == Ukrainian && is_first => "Y",
+        '\u{042E}' if lang == Ukrainian && is_first => "YU",
+        '\u{042F}' if lang == Ukrainian && is_first => "YA",
+        _ => base,
+    };
+    Some(selected)
+}
+
+/// Transliterates a name or data field into MRZ-legal characters, returning warnings for
+/// characters that cannot be mapped (which are replaced by `<`).
+///
+/// Uses the ICAO Doc 9303 Part 3 §6 tables (Latin-based and Cyrillic), with the configured
+/// style and Cyrillic language. Set `pinyin` to use the built-in pinyin table for common
+/// Chinese surnames; other CJK characters need explicit pinyin via `surnameLatin` /
+/// `givenNamesLatin`.
+pub fn sanitize_mrz_field_with(
+    input: &str,
+    options: &TransliterationOptions,
+) -> (String, Vec<String>) {
     let mut out = String::new();
     let mut warnings: Vec<String> = Vec::new();
+    let mut first_letter_seen = false;
+    let mut warned_pinyin = false;
     for c in input.chars() {
         match c {
-            'A'..='Z' | '0'..='9' | '<' => out.push(c),
+            'A'..='Z' | '0'..='9' | '<' => {
+                out.push(c);
+                if c.is_ascii_uppercase() {
+                    first_letter_seen = true;
+                }
+            }
             ' ' | '-' | '/' | '\'' | '.' | ',' => out.push('<'),
-            'a'..='z' => out.push(c.to_ascii_uppercase()),
+            'a'..='z' => {
+                out.push(c.to_ascii_uppercase());
+                first_letter_seen = true;
+            }
             _ => {
-                if let Some(t) = transliterate_char(c) {
+                if let Some(t) = icao_latin_char(c, options.style) {
                     out.push_str(t);
+                    first_letter_seen = true;
+                } else if let Some(t) = icao_cyrillic_char(c, options.cyrillic, !first_letter_seen)
+                {
+                    out.push_str(t);
+                    first_letter_seen = true;
+                } else if is_cjk(c) {
+                    if options.pinyin {
+                        if let Some(py) = pinyin_surname(c) {
+                            out.push_str(py);
+                            if !warned_pinyin {
+                                warnings.push(
+                                    "Built-in pinyin (surname readings) was used; verify polyphonic characters or supply surnameLatin / givenNamesLatin.".to_string(),
+                                );
+                                warned_pinyin = true;
+                            }
+                        } else {
+                            warnings.push(format!(
+                                "Character '{c}' is not in the built-in pinyin table; supply the document spelling with surnameLatin / givenNamesLatin (was replaced by '<')"
+                            ));
+                            out.push('<');
+                        }
+                    } else {
+                        warnings.push(format!(
+                            "Character '{c}' needs a pinyin transliteration: supply the document spelling with surnameLatin / givenNamesLatin, or set nameTransliteration to \"pinyin\" for common surnames (was replaced by '<')"
+                        ));
+                        out.push('<');
+                    }
                 } else {
                     warnings.push(format!(
-                        "Character '{c}' cannot be transliterated to MRZ and was replaced by '<'"
+                        "Character '{c}' is not covered by the ICAO Doc 9303 transliteration tables and was replaced by '<'"
                     ));
                     out.push('<');
                 }
@@ -124,6 +696,12 @@ pub fn sanitize_mrz_field(input: &str) -> (String, Vec<String>) {
         }
     }
     (out, warnings)
+}
+
+/// Transliterates a name into MRZ-legal characters with default options, returning warnings
+/// for unmapped characters.
+pub fn sanitize_mrz_field(input: &str) -> (String, Vec<String>) {
+    sanitize_mrz_field_with(input, &TransliterationOptions::default())
 }
 
 pub fn normalize_country(code: &str) -> String {
@@ -145,8 +723,7 @@ fn pad(s: &str, len: usize) -> String {
 }
 
 fn format_names(s: &str) -> String {
-    let (sanitized, _) = sanitize_mrz_field(s);
-    sanitized.replace(' ', "<").trim_matches('<').to_string()
+    s.replace(' ', "<").trim_matches('<').to_string()
 }
 
 fn field_str(fields: &Value, keys: &[&str]) -> String {
@@ -219,21 +796,72 @@ pub fn build(fields: &Value) -> Result<Value, String> {
     };
     let mut warnings: Vec<String> = Vec::new();
 
+    let style_name = field_str(fields, &["transliterationStyle", "transliteration_style"]);
+    let style = match TransliterationStyle::from_name(&style_name) {
+        Some(style) => style,
+        None => {
+            warnings.push(format!(
+                "Unknown transliterationStyle \"{style_name}\"; using \"expanded\"."
+            ));
+            TransliterationStyle::Expanded
+        }
+    };
+    let cyrillic_name = field_str(fields, &["cyrillicLanguage", "cyrillic_language"]);
+    let cyrillic = match CyrillicLanguage::from_name(&cyrillic_name) {
+        Some(lang) => lang,
+        None => {
+            warnings.push(format!(
+                "Unknown cyrillicLanguage \"{cyrillic_name}\"; using \"russian\"."
+            ));
+            CyrillicLanguage::Russian
+        }
+    };
+    let name_mode =
+        field_str(fields, &["nameTransliteration", "name_transliteration"]).to_ascii_lowercase();
+    let pinyin =
+        name_mode == "pinyin" || fields.get("pinyin").and_then(|v| v.as_bool()) == Some(true);
+    let translit = TransliterationOptions {
+        style,
+        cyrillic,
+        pinyin,
+    };
     let mut sanitize = |raw: &str, label: &str| -> String {
-        let (s, w) = sanitize_mrz_field(raw);
+        let (s, w) = sanitize_mrz_field_with(raw, &translit);
         for msg in w {
             warnings.push(format!("{label}: {msg}"));
         }
         s
     };
-    let surname = format_names(&sanitize(
-        &field_str(fields, &["surname", "lastName", "familyName"]),
-        "surname",
-    ));
-    let given = format_names(&sanitize(
-        &field_str(fields, &["givenNames", "given_names", "firstName"]),
-        "givenNames",
-    ));
+    let surname_latin = field_str(
+        fields,
+        &[
+            "surnameLatin",
+            "surname_latin",
+            "surnamePinyin",
+            "surname_pinyin",
+        ],
+    );
+    let given_latin = field_str(
+        fields,
+        &[
+            "givenNamesLatin",
+            "given_names_latin",
+            "givenNamesPinyin",
+            "given_names_pinyin",
+        ],
+    );
+    let surname_raw = if surname_latin.is_empty() {
+        field_str(fields, &["surname", "lastName", "familyName"])
+    } else {
+        surname_latin
+    };
+    let given_raw = if given_latin.is_empty() {
+        field_str(fields, &["givenNames", "given_names", "firstName"])
+    } else {
+        given_latin
+    };
+    let surname = format_names(&sanitize(&surname_raw, "surname"));
+    let given = format_names(&sanitize(&given_raw, "givenNames"));
     let doc_num_raw = sanitize(
         &field_str(fields, &["documentNumber", "document_number", "number"]),
         "documentNumber",

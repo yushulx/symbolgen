@@ -9,7 +9,7 @@ WebAssembly without C toolchain dependencies.
 | Document | What it covers |
 | --- | --- |
 | **Getting started** (this page) | SDK downloads, archive layout, checksum verification, quick start |
-| [Supported symbols and constants](api/symbologies.md) | All 49 symbology identifiers, Rust variants, C macros and the 8 payload/document profiles including MRZ |
+| [Supported symbols and constants](api/symbologies.md) | All 50 symbology identifiers, Rust variants, C macros and the 8 payload/document profiles including MRZ |
 | [C ABI reference](api/c-abi.md) | Every exported C function, struct ownership, error handling, request JSON |
 | [Rust API reference](api/rust.md) | Facade functions, `EncodeOptions`, `RenderOptions`, `Symbol` IR, payload API, synth feature |
 | [CLI reference](api/cli.md) | `symbolgen encode`, `payload`, `dataset`, `symbologies`, `profiles` |

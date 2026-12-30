@@ -4,6 +4,7 @@
 //! including method 10 (date/time + AI 10), method 11 (AI 90), freeform method 0, character-set
 //! state machine, padding, CC-A base-928 codeword conversion, and capacity upgrades.
 
+use crate::encoders::databar_omni;
 use crate::encoders::linear;
 use crate::encoders::micropdf417;
 use crate::encoders::pdf417;
@@ -297,13 +298,49 @@ fn bits_to_bytes(bits: &[i32]) -> EncodeResult<Vec<u8>> {
     Ok(out)
 }
 
-fn encode_cc(comp: &ParsedComp, opts: &EncodeOptions, linwidth: i32) -> EncodeResult<CcComponent> {
+/// Default number of composite-component columns per linear symbology
+/// (GS1 General Specifications §5.11 / ISO/IEC 24723 Table 1).
+fn lintype_cc_columns(lintype: &str) -> Option<i32> {
+    match lintype {
+        "ean13"
+        | "upca"
+        | "gs1-128"
+        | "databaromni"
+        | "databartruncated"
+        | "databarexpanded"
+        | "databarexpandedstacked" => Some(4),
+        "ean8" | "databarlimited" => Some(3),
+        "upce" | "databarstacked" | "databarstackedomni" => Some(2),
+        _ => None,
+    }
+}
+
+fn encode_cc(
+    comp: &ParsedComp,
+    opts: &EncodeOptions,
+    linwidth: i32,
+    lintype: &'static str,
+) -> EncodeResult<CcComponent> {
     let mut ccversion = opts.cc_version.clone().unwrap_or_else(|| "a".to_string());
     if ccversion != "a" && ccversion != "b" && ccversion != "c" {
         return Err(EncodeError::param(
             "ccversion",
             ccversion,
             "ccversion must be a, b or c",
+        ));
+    }
+    let Some(default_columns) = lintype_cc_columns(lintype) else {
+        return Err(EncodeError::param(
+            "lintype",
+            lintype,
+            "The lintype is not recognised",
+        ));
+    };
+    if lintype != "gs1-128" && ccversion == "c" {
+        return Err(EncodeError::param(
+            "ccversion",
+            "c",
+            "CC-C may only be used with a GS1-128 linear component",
         ));
     }
     let mut cccolumns: i32 = opts.cc_columns.unwrap_or(-1);
@@ -314,7 +351,6 @@ fn encode_cc(comp: &ParsedComp, opts: &EncodeOptions, linwidth: i32) -> EncodeRe
             "The maximum number of composite component columns is 30",
         ));
     }
-    let lintype = "gs1-128";
     // Select columns based on linear type when cccolumns is unset.
     if cccolumns == -1 {
         if ccversion == "c" {
@@ -331,7 +367,7 @@ fn encode_cc(comp: &ParsedComp, opts: &EncodeOptions, linwidth: i32) -> EncodeRe
                 (linwidth - 52) / 17
             };
         } else {
-            cccolumns = 4; // lintypecccolumns["gs1-128"]
+            cccolumns = default_columns;
         }
     }
     if ccversion != "c" && !(2..=4).contains(&cccolumns) {
@@ -341,7 +377,7 @@ fn encode_cc(comp: &ParsedComp, opts: &EncodeOptions, linwidth: i32) -> EncodeRe
             "CC-A and CC-B require 2 to 4 columns",
         ));
     }
-    if ccversion != "c" && cccolumns < 4 {
+    if ccversion != "c" && cccolumns < default_columns {
         return Err(EncodeError::param(
             "cccolumns",
             cccolumns.to_string(),
@@ -922,14 +958,65 @@ fn linear_runs(text: &str, opts: &EncodeOptions) -> EncodeResult<Vec<u16>> {
     }
 }
 
-/// Encodes a GS1-128 Composite symbol (`linear|composite` input) into the unified `Symbol` model.
-pub fn encode_gs1_128_composite(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> {
-    let Some((linear_text, comp_text)) = text.split_once('|') else {
-        return Err(EncodeError::payload(
-            "gs1-128composite",
-            "A Composite Component must be provided following a pipe character",
-        ));
-    };
+/// A composed composite symbol: row bitmaps, their pixel heights and metadata.
+struct CompositeLayout {
+    width: usize,
+    rows: Vec<Vec<u8>>,
+    rowheights: Vec<usize>,
+}
+
+impl CompositeLayout {
+    fn total_rows(&self) -> usize {
+        self.rowheights.iter().sum()
+    }
+
+    fn into_dark(self) -> Vec<u8> {
+        let mut dark = Vec::with_capacity(self.width * self.total_rows());
+        for (row, &height) in self.rows.iter().zip(self.rowheights.iter()) {
+            for _ in 0..height {
+                dark.extend_from_slice(row);
+            }
+        }
+        dark
+    }
+}
+
+struct CompositeParts {
+    layout: CompositeLayout,
+    version: char,
+    hri: String,
+    columns: usize,
+}
+
+fn linear_modules_from_runs(runs: &[u16]) -> Vec<u8> {
+    let total: usize = runs.iter().map(|&w| usize::from(w)).sum();
+    let mut out = Vec::with_capacity(total);
+    for (idx, &w) in runs.iter().enumerate() {
+        let bit = if idx % 2 == 0 { 1u8 } else { 0u8 };
+        out.extend(std::iter::repeat_n(bit, usize::from(w)));
+    }
+    out
+}
+
+/// Height of the linear component in rows (1/72 inch): an explicit `height` option is in
+/// millimetres, otherwise the symbology's default height is used.
+fn linear_height_rows(opts: &EncodeOptions, default_rows: usize, round_up: bool) -> usize {
+    match opts.height {
+        Some(mm) => {
+            let rows = mm.max(0.0) / 25.4 * 72.0;
+            let rows = if round_up { rows.ceil() } else { rows.round() } as i64;
+            rows.max(1) as usize
+        }
+        None => default_rows,
+    }
+}
+
+/// Builds the GS1-128 linear plus CC component layout (the original `gs1-128composite`).
+fn build_gs1_128_composite(
+    linear_text: &str,
+    comp_text: &str,
+    opts: &EncodeOptions,
+) -> EncodeResult<CompositeParts> {
     if linear_text.is_empty() {
         return Err(EncodeError::EmptyInput);
     }
@@ -945,7 +1032,7 @@ pub fn encode_gs1_128_composite(text: &str, opts: &EncodeOptions) -> EncodeResul
     let runs_a = linear_runs(&format!("{linear_text}^LNKA"), opts)?;
     let linwidth: i32 = runs_a.iter().map(|&w| i32::from(w)).sum();
     let comp = parse_comp(comp_text)?;
-    let cc = encode_cc(&comp, opts, linwidth)?;
+    let cc = encode_cc(&comp, opts, linwidth, "gs1-128")?;
     let linktype = if cc.width == 99 { 'a' } else { 'c' };
     let runs = if linktype == 'a' {
         runs_a
@@ -954,11 +1041,7 @@ pub fn encode_gs1_128_composite(text: &str, opts: &EncodeOptions) -> EncodeResul
     };
 
     // Build the linear module pattern and its complement separator row.
-    let mut linpixs: Vec<u8> = Vec::with_capacity(linwidth as usize);
-    for (idx, &w) in runs.iter().enumerate() {
-        let bit = if idx % 2 == 0 { 1u8 } else { 0u8 };
-        linpixs.extend(std::iter::repeat_n(bit, w as usize));
-    }
+    let linpixs = linear_modules_from_runs(&runs);
     if linpixs.len() != linwidth as usize {
         return Err(EncodeError::payload(
             "gs1-128composite",
@@ -1014,14 +1097,224 @@ pub fn encode_gs1_128_composite(text: &str, opts: &EncodeOptions) -> EncodeResul
     let mut rowheights: Vec<usize> = cc.rows.iter().map(|_| cc.rowmult.max(1)).collect();
     rowheights.push(1);
     rowheights.push(linheight);
-    let total_height: usize = rowheights.iter().sum();
-    let mut dark = Vec::with_capacity(pixx * total_height);
-    for (row, &h) in logical.iter().zip(rowheights.iter()) {
-        for _ in 0..h {
-            dark.extend_from_slice(row);
+
+    Ok(CompositeParts {
+        layout: CompositeLayout {
+            width: pixx,
+            rows: logical,
+            rowheights,
+        },
+        version: cc.version,
+        hri: linear_text.to_string(),
+        columns: cc.columns,
+    })
+}
+
+/// EAN-13 / UPC-A / EAN-8 / UPC-E composite layout: composite rows above three alternating
+/// separator rows (2 modules high) and the linear rows, with the linear component centred under
+/// the composite component (GS1 General Specifications §5.11.2).
+fn layout_ean_like(
+    lin_modules: &[u8],
+    cc: &CcComponent,
+    opts: &EncodeOptions,
+) -> EncodeResult<CompositeLayout> {
+    let lw = lin_modules.len();
+    let ccpixx = cc.width;
+    if ccpixx < lw + 2 {
+        return Err(EncodeError::payload(
+            "gs1composite",
+            "composite component is narrower than the linear component",
+        ));
+    }
+    let linpad = ccpixx - (lw + 2);
+    let mut rows: Vec<Vec<u8>> = Vec::new();
+    let mut rowheights: Vec<usize> = Vec::new();
+    for row in &cc.rows {
+        rows.push(row.clone());
+        rowheights.push(cc.rowmult.max(1));
+    }
+    let mut sep_a = vec![0u8; ccpixx];
+    sep_a[linpad + 1] = 1;
+    sep_a[linpad + lw] = 1;
+    let mut sep_b = vec![0u8; ccpixx];
+    sep_b[linpad] = 1;
+    sep_b[linpad + lw + 1] = 1;
+    rows.push(sep_a.clone());
+    rowheights.push(2);
+    rows.push(sep_b);
+    rowheights.push(2);
+    rows.push(sep_a);
+    rowheights.push(2);
+    let mut lin_row = vec![0u8; ccpixx];
+    lin_row[linpad + 1..linpad + 1 + lw].copy_from_slice(lin_modules);
+    rows.push(lin_row);
+    rowheights.push(linear_height_rows(opts, 72, true));
+    Ok(CompositeLayout {
+        width: ccpixx,
+        rows,
+        rowheights,
+    })
+}
+
+const DATABAR_FINDER_SEP: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0];
+const DATABAR_F3_PAT: [u8; 13] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1];
+
+/// GS1 DataBar Omnidirectional / Truncated composite layout: the 96-module linear symbol sits
+/// under the composite rows with a 4-module left pad, a one-module right pad and a separator row
+/// built from the complement of the linear pattern with re-plotted finder separators.
+fn layout_databar_like(
+    lin_modules: &[u8],
+    cc: &CcComponent,
+    opts: &EncodeOptions,
+    default_height: usize,
+) -> EncodeResult<CompositeLayout> {
+    let lw = lin_modules.len();
+    if lw != 96 || cc.width + 1 != 4 + lw {
+        return Err(EncodeError::payload(
+            "gs1composite",
+            "DataBar composite layout requires a 96-module linear component and a 99-module composite component",
+        ));
+    }
+    let width = cc.width + 1;
+    let mut rows: Vec<Vec<u8>> = Vec::new();
+    let mut rowheights: Vec<usize> = Vec::new();
+    for row in &cc.rows {
+        let mut r = row.clone();
+        r.push(0);
+        rows.push(r);
+        rowheights.push(cc.rowmult.max(1));
+    }
+    let mut sep: Vec<u8> = lin_modules.iter().map(|&b| 1 - b).collect();
+    for i in 0..4 {
+        sep[i] = 0;
+        sep[lw - 4 + i] = 0;
+    }
+    for &fp in &[19usize, 65usize] {
+        for i in fp..fp + 13 {
+            sep[i] = if lin_modules[i] == 0 {
+                if lin_modules[i - 1] == 1 {
+                    1
+                } else if sep[i - 1] == 0 {
+                    1
+                } else {
+                    0
+                }
+            } else {
+                0
+            };
+        }
+        if (0..13).all(|k| lin_modules[fp + k] == DATABAR_F3_PAT[k]) {
+            sep[fp..fp + 13].copy_from_slice(&DATABAR_FINDER_SEP);
         }
     }
+    let mut sep_row = vec![0u8; width];
+    sep_row[4..4 + lw].copy_from_slice(&sep);
+    rows.push(sep_row);
+    rowheights.push(1);
+    let mut lin_row = vec![0u8; width];
+    lin_row[4..4 + lw].copy_from_slice(lin_modules);
+    rows.push(lin_row);
+    rowheights.push(linear_height_rows(opts, default_height, false));
+    Ok(CompositeLayout {
+        width,
+        rows,
+        rowheights,
+    })
+}
 
+fn build_ean_like_composite(
+    linear_sym: SymbologyId,
+    lintype: &'static str,
+    linear_text: &str,
+    comp_text: &str,
+    opts: &EncodeOptions,
+) -> EncodeResult<CompositeParts> {
+    if linear_text.is_empty() {
+        return Err(EncodeError::EmptyInput);
+    }
+    if comp_text.is_empty() {
+        return Err(EncodeError::payload(
+            "gs1composite",
+            "A Composite Component must be provided following a pipe character",
+        ));
+    }
+    let linear = linear::encode_ean_upc(linear_sym, linear_text)?;
+    let runs = match &linear.geometry {
+        Geometry::Linear { runs, .. } => runs.clone(),
+        _ => {
+            return Err(EncodeError::payload(
+                "gs1composite",
+                "linear component did not produce runs",
+            ))
+        }
+    };
+    let modules = linear_modules_from_runs(&runs);
+    let linwidth = modules.len() as i32;
+    lint_gs1_components("", comp_text)?;
+    let comp = parse_comp(comp_text)?;
+    let cc = encode_cc(&comp, opts, linwidth, lintype)?;
+    let layout = layout_ean_like(&modules, &cc, opts)?;
+    Ok(CompositeParts {
+        layout,
+        version: cc.version,
+        hri: linear.meta.hri.clone(),
+        columns: cc.columns,
+    })
+}
+
+fn build_databar_composite(
+    format: databar_omni::DataBarRssFormat,
+    lintype: &'static str,
+    default_height: usize,
+    linear_sym: SymbologyId,
+    linear_text: &str,
+    comp_text: &str,
+    opts: &EncodeOptions,
+) -> EncodeResult<CompositeParts> {
+    if linear_text.is_empty() {
+        return Err(EncodeError::EmptyInput);
+    }
+    if comp_text.is_empty() {
+        return Err(EncodeError::payload(
+            "gs1composite",
+            "A Composite Component must be provided following a pipe character",
+        ));
+    }
+    let linear = databar_omni::encode_rss14_linked(linear_text, format, linear_sym, true)?;
+    let runs = match &linear.geometry {
+        Geometry::Linear { runs, .. } => runs.clone(),
+        _ => {
+            return Err(EncodeError::payload(
+                "gs1composite",
+                "linear component did not produce runs",
+            ))
+        }
+    };
+    let modules = linear_modules_from_runs(&runs);
+    let linwidth = modules.len() as i32;
+    lint_gs1_components("", comp_text)?;
+    let comp = parse_comp(comp_text)?;
+    let cc = encode_cc(&comp, opts, linwidth, lintype)?;
+    let layout = layout_databar_like(&modules, &cc, opts, default_height)?;
+    Ok(CompositeParts {
+        layout,
+        version: cc.version,
+        hri: linear.meta.hri.clone(),
+        columns: cc.columns,
+    })
+}
+
+fn into_composite_symbol(sym: SymbologyId, parts: CompositeParts) -> Symbol {
+    let CompositeParts {
+        layout,
+        version,
+        hri,
+        columns,
+    } = parts;
+    let width = layout.width;
+    let logical_rows = layout.rows.len();
+    let dark = layout.into_dark();
+    let total_height = dark.len() / width.max(1);
     let segments = vec![
         Segment {
             id: "composite-component".into(),
@@ -1030,39 +1323,129 @@ pub fn encode_gs1_128_composite(text: &str, opts: &EncodeOptions) -> EncodeResul
             group: SegmentGroup::Data,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
         Segment {
             id: "linear-component".into(),
-            label: "GS1-128 linear component".into(),
+            label: "GS1 composite linear component".into(),
             role: SegmentRole::Data,
             group: SegmentGroup::Data,
             runs: Vec::new(),
             cells: Vec::new(),
+            text: None,
         },
     ];
-
-    Ok(Symbol {
-        symbology: SymbologyId::Gs1_128Composite,
+    Symbol {
+        symbology: sym,
         geometry: Geometry::Matrix {
-            width: pixx as u32,
+            width: width as u32,
             height: total_height as u32,
             dark,
         },
         segments,
         codewords: None,
         meta: SymbolMeta {
-            symbology: SymbologyId::Gs1_128Composite,
-            version: Some(format!("CC-{}", cc.version.to_ascii_uppercase())),
+            symbology: sym,
+            version: Some(format!("CC-{}", version.to_ascii_uppercase())),
             ec_level: None,
             mask: None,
-            rows: Some(logical.len() as u32),
-            columns: Some(cc.columns as u32),
+            rows: Some(logical_rows as u32),
+            columns: Some(columns as u32),
             eci: None,
-            symbology_identifier: SymbologyId::Gs1_128Composite
-                .symbology_identifier()
-                .to_string(),
-            hri: linear_text.to_string(),
+            symbology_identifier: sym.symbology_identifier().to_string(),
+            hri,
             quiet_zone: 0,
         },
-    })
+    }
+}
+
+/// Encodes a GS1-128 Composite symbol (`linear|composite` input) into the unified `Symbol` model.
+pub fn encode_gs1_128_composite(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> {
+    let Some((linear_text, comp_text)) = text.split_once('|') else {
+        return Err(EncodeError::payload(
+            "gs1-128composite",
+            "A Composite Component must be provided following a pipe character",
+        ));
+    };
+    let parts = build_gs1_128_composite(linear_text, comp_text, opts)?;
+    Ok(into_composite_symbol(SymbologyId::Gs1_128Composite, parts))
+}
+
+/// Encodes a generic GS1 Composite symbol.
+///
+/// Input is either `linear|composite` (a GS1-128 linear component, the same form as
+/// `gs1-128composite`) or `linear-symbology|linear|composite`, where `linear-symbology` is one of
+/// `gs1-128`, `ean13`, `upca`, `ean8`, `upce`, `databaromni` or `databartruncated`.
+/// The 2D component is CC-A, CC-B or (GS1-128 only) CC-C, selected with `ccVersion`.
+pub fn encode_gs1_composite(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> {
+    let fields: Vec<&str> = text.split('|').collect();
+    let parts = match fields.as_slice() {
+        [linear_text, comp_text] => build_gs1_128_composite(linear_text, comp_text, opts)?,
+        [kind, linear_text, comp_text] => {
+            let kind = kind.trim().to_ascii_lowercase();
+            match kind.as_str() {
+                "gs1-128" | "gs1128" => build_gs1_128_composite(linear_text, comp_text, opts)?,
+                "ean13" => build_ean_like_composite(
+                    SymbologyId::Ean13,
+                    "ean13",
+                    linear_text,
+                    comp_text,
+                    opts,
+                )?,
+                "upca" => build_ean_like_composite(
+                    SymbologyId::UpcA,
+                    "upca",
+                    linear_text,
+                    comp_text,
+                    opts,
+                )?,
+                "ean8" => build_ean_like_composite(
+                    SymbologyId::Ean8,
+                    "ean8",
+                    linear_text,
+                    comp_text,
+                    opts,
+                )?,
+                "upce" => build_ean_like_composite(
+                    SymbologyId::UpcE,
+                    "upce",
+                    linear_text,
+                    comp_text,
+                    opts,
+                )?,
+                "databaromni" => build_databar_composite(
+                    databar_omni::DataBarRssFormat::Omni,
+                    "databaromni",
+                    33,
+                    SymbologyId::DataBarOmni,
+                    linear_text,
+                    comp_text,
+                    opts,
+                )?,
+                "databartruncated" => build_databar_composite(
+                    databar_omni::DataBarRssFormat::Truncated,
+                    "databartruncated",
+                    13,
+                    SymbologyId::DataBarTruncated,
+                    linear_text,
+                    comp_text,
+                    opts,
+                )?,
+                other => {
+                    return Err(EncodeError::param(
+                        "linear",
+                        other.to_string(),
+                        "unsupported GS1 Composite linear component (use gs1-128, ean13, upca, ean8, upce, databaromni or databartruncated)",
+                    ))
+                }
+            }
+        }
+        _ => {
+            return Err(EncodeError::payload(
+                "gs1composite",
+                "expected linear|composite or linear-symbology|linear|composite",
+            ))
+        }
+    };
+    Ok(into_composite_symbol(SymbologyId::Gs1Composite, parts))
 }
