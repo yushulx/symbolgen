@@ -36,7 +36,7 @@ def main() -> None:
     wasm_bytes = (dst / "symbolgen_bg.wasm").read_bytes()
     meta = {
         "engine": "symbolgen",
-        "version": "0.2.2",
+        "version": "0.2.3",
         "wasmSha256": hashlib.sha256(wasm_bytes).hexdigest(),
         "wasmBytes": len(wasm_bytes),
     }

@@ -113,7 +113,7 @@ pub fn render_mrz_lines(
         let bg_y = margin_px + row as f64 * line_px;
         let y = bg_y + (line_px - 7.0 * scale) / 2.0;
         for (col, ch) in line.chars().enumerate() {
-            if ch == '<' || ch == ' ' {
+            if ch == ' ' {
                 continue;
             }
             let x = margin_px + col as f64 * pitch_px + (pitch_px - 5.0 * scale) / 2.0;
@@ -153,4 +153,41 @@ pub fn mrz_band_rect(
     let x = (page_width_mm - w) / 2.0;
     let y = page_height_mm - margin_mm - h;
     Some([x, y, w, h])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn raster_mrz_draws_filler_chevrons() {
+        let fillers = vec!["<".repeat(44), "<".repeat(44)];
+        let block = render_mrz_lines(
+            &fillers,
+            Some("td3"),
+            300.0,
+            0.0,
+            [0, 0, 0, 255],
+            [255, 255, 255, 255],
+        )
+        .expect("render filler lines");
+        let dark = block.image.data.chunks(4).filter(|px| px[0] < 128).count();
+        assert!(
+            dark > 0,
+            "MRZ filler '<' glyphs must be drawn in raster output"
+        );
+
+        let spaces = vec![" ".repeat(44), " ".repeat(44)];
+        let blank = render_mrz_lines(
+            &spaces,
+            Some("td3"),
+            300.0,
+            0.0,
+            [0, 0, 0, 255],
+            [255, 255, 255, 255],
+        )
+        .expect("render blank lines");
+        let blank_dark = blank.image.data.chunks(4).filter(|px| px[0] < 128).count();
+        assert_eq!(blank_dark, 0, "spaces must stay blank");
+    }
 }

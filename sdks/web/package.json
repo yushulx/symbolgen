@@ -1,6 +1,6 @@
 {
   "name": "symbolgen",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Pure-Rust barcode, MRZ and machine-readable mark generator compiled to WebAssembly (SymbolGen)",
   "license": "MIT OR Apache-2.0",
   "homepage": "https://github.com/yushulx/symbolgen#readme",
