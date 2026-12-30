@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when the release WebAssembly binary exceeds the size budget."""
+"""Fail when release WebAssembly binaries exceed their size budgets."""
 
 from __future__ import annotations
 
@@ -7,25 +7,43 @@ import gzip
 import sys
 from pathlib import Path
 
-RAW_LIMIT = 1_600_000
-GZIP_LIMIT = 600_000
-DEFAULT_WASM = Path(__file__).resolve().parent.parent / "sdks" / "web" / "symbolgen_bg.wasm"
+WEB = Path(__file__).resolve().parent.parent / "sdks" / "web"
+BUDGETS = [
+    ("symbolgen_bg.wasm", 1_600_000, 600_000),
+    ("symbolgen_synth_bg.wasm", 1_800_000, 700_000),
+]
 
 
-def main() -> int:
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_WASM
+def check(path: Path, raw_limit: int, gzip_limit: int) -> bool:
     if not path.is_file():
         print(f"missing wasm file: {path}", file=sys.stderr)
-        return 1
+        return False
     data = path.read_bytes()
     raw = len(data)
     gz = len(gzip.compress(data, 9))
-    print(f"{path.name}: {raw} bytes raw (limit {RAW_LIMIT}), {gz} bytes gzip (limit {GZIP_LIMIT})")
-    if raw > RAW_LIMIT:
-        print(f"wasm raw size {raw} exceeds budget {RAW_LIMIT}", file=sys.stderr)
-        return 1
-    if gz > GZIP_LIMIT:
-        print(f"wasm gzip size {gz} exceeds budget {GZIP_LIMIT}", file=sys.stderr)
+    print(f"{path.name}: {raw} bytes raw (limit {raw_limit}), {gz} bytes gzip (limit {gzip_limit})")
+    ok = True
+    if raw > raw_limit:
+        print(f"{path.name} raw size {raw} exceeds budget {raw_limit}", file=sys.stderr)
+        ok = False
+    if gz > gzip_limit:
+        print(f"{path.name} gzip size {gz} exceeds budget {gzip_limit}", file=sys.stderr)
+        ok = False
+    return ok
+
+
+def main() -> int:
+    if len(sys.argv) > 1:
+        path = Path(sys.argv[1])
+        if "synth" in path.name:
+            ok = check(path, 1_800_000, 700_000)
+        else:
+            ok = check(path, 1_600_000, 600_000)
+    else:
+        ok = True
+        for name, raw_limit, gzip_limit in BUDGETS:
+            ok = check(WEB / name, raw_limit, gzip_limit) and ok
+    if not ok:
         return 1
     print("WASM size budget OK")
     return 0

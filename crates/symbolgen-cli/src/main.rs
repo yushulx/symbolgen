@@ -50,10 +50,56 @@ enum Commands {
         #[command(subcommand)]
         action: PayloadAction,
     },
+    /// Generate reproducible synthetic datasets (benchmark schemas and ZIP archives).
+    Dataset {
+        #[command(subcommand)]
+        action: DatasetAction,
+    },
     /// List supported symbology names.
     Symbologies,
     /// List supported structured payload profiles.
     Profiles,
+}
+
+#[derive(Subcommand)]
+enum DatasetAction {
+    /// Build a barcode stress dataset (`barcode-benchmark/1.0`).
+    Barcode {
+        /// Seed string; the same seed reproduces payloads, placement and effects.
+        #[arg(long, default_value = "codepool")]
+        seed: String,
+        /// Number of images to generate (1..=60).
+        #[arg(long, default_value_t = 4)]
+        samples: u32,
+        /// Symbols per image (default depends on the preset).
+        #[arg(long)]
+        symbols: Option<u32>,
+        /// Symbology name or `mixed`.
+        #[arg(long, default_value = "mixed")]
+        symbology: String,
+        /// Pinned payload applied to every symbol; empty generates unique payloads.
+        #[arg(long, default_value = "")]
+        payload: String,
+        /// Stress preset: clean, easy, medium, hard or mixed.
+        #[arg(long, default_value = "mixed")]
+        preset: String,
+        /// Explicit degradation ranges JSON overriding the preset, for example
+        /// `{"module":[3,3],"frame":[1.6,1.6],"crop":[1,1],"contrast":[1,1],"scale":[1,1]}`.
+        #[arg(long)]
+        degradations: Option<String>,
+        /// Directory containing optional background artwork named `<name>.webp` or `<name>.png`.
+        #[arg(long)]
+        backgrounds: Option<PathBuf>,
+        /// Write the STORE-only ZIP (PNG samples plus annotations.json) to this path.
+        #[arg(long)]
+        zip: Option<PathBuf>,
+        /// Write the individual PNG samples and annotations.json into this directory.
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// Optional ISO timestamp stored in the annotation `generated` field.
+        #[arg(long)]
+        generated: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -262,6 +308,104 @@ fn run() -> Result<(), String> {
                 }
             }
         }
+        Commands::Dataset { action } => match action {
+            DatasetAction::Barcode {
+                seed,
+                samples,
+                symbols,
+                symbology,
+                payload,
+                preset,
+                degradations,
+                backgrounds,
+                zip,
+                out,
+                generated,
+            } => {
+                let (preset_symbols, difficulty, mut ranges) =
+                    symbolgen_synth::barcode::preset_degradations(&preset)
+                        .ok_or_else(|| format!("unknown preset: {preset}"))?;
+                if let Some(json) = degradations {
+                    ranges = serde_json::from_str(&json)
+                        .map_err(|e| format!("invalid --degradations JSON: {e}"))?;
+                }
+                let spec = symbolgen_synth::barcode::BarcodeSpec {
+                    seed,
+                    samples,
+                    symbols: symbols.unwrap_or(preset_symbols),
+                    symbology,
+                    payload,
+                    pool: Vec::new(),
+                    symbologies: Vec::new(),
+                    difficulty,
+                    degradations: ranges,
+                    background_names: Vec::new(),
+                    generated,
+                };
+                let mut dataset = symbolgen_synth::barcode::BarcodeDataset::new(spec);
+                if let Some(dir) = backgrounds {
+                    for name in symbolgen_synth::barcode::BACKGROUND_NAMES {
+                        for ext in ["webp", "png"] {
+                            let path = dir.join(format!("{name}.{ext}"));
+                            if path.is_file() {
+                                let bytes = fs::read(&path).map_err(|e| {
+                                    format!("failed to read {}: {e}", path.display())
+                                })?;
+                                dataset.set_background(name, bytes);
+                                break;
+                            }
+                        }
+                    }
+                }
+                let count = dataset.sample_count();
+                let has_out = out.is_some();
+                if let Some(dir) = out {
+                    fs::create_dir_all(&dir)
+                        .map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
+                    for index in 0..count {
+                        let png = dataset.sample_png(index)?;
+                        let name = dataset.sample_name(index);
+                        fs::write(dir.join(name), png)
+                            .map_err(|e| format!("failed to write sample: {e}"))?;
+                    }
+                    let annotation = dataset.annotations_value()?;
+                    let text =
+                        serde_json::to_string_pretty(&annotation).map_err(|e| e.to_string())?;
+                    fs::write(dir.join("annotations.json"), text)
+                        .map_err(|e| format!("failed to write annotations.json: {e}"))?;
+                }
+                if let Some(zip_path) = zip {
+                    let bytes = dataset.build_zip()?;
+                    if let Some(parent) = zip_path.parent() {
+                        if !parent.as_os_str().is_empty() {
+                            let _ = fs::create_dir_all(parent);
+                        }
+                    }
+                    fs::write(&zip_path, bytes)
+                        .map_err(|e| format!("failed to write {}: {e}", zip_path.display()))?;
+                    println!(
+                        "wrote {} ({} images, seed hash 0x{:08x})",
+                        zip_path.display(),
+                        count,
+                        dataset.base_seed()
+                    );
+                } else if !has_out {
+                    let bytes = dataset.build_zip()?;
+                    let default_path = PathBuf::from("symbolgen-barcode-dataset.zip");
+                    fs::write(&default_path, bytes)
+                        .map_err(|e| format!("failed to write dataset ZIP: {e}"))?;
+                    println!(
+                        "wrote {} ({} images, seed hash 0x{:08x})",
+                        default_path.display(),
+                        count,
+                        dataset.base_seed()
+                    );
+                } else {
+                    println!("wrote {count} images and annotations.json");
+                }
+                Ok(())
+            }
+        },
         Commands::Payload { action } => match action {
             PayloadAction::Validate {
                 profile,

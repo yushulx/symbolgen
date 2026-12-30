@@ -3,6 +3,8 @@ resolver = "2"
 members = [
     "crates/symbolgen-core",
     "crates/symbolgen-render",
+    "crates/symbolgen-synth",
+    "crates/symbolgen-synth-wasm",
     "crates/symbolgen-payload",
     "crates/symbolgen",
     "crates/symbolgen-ffi",
@@ -11,7 +13,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -37,6 +39,7 @@ p256 = { version = "0.14", features = ["ecdsa", "std"] }
 sha2 = "0.10"
 base64 = "0.22"
 png = "0.18"
+image-webp = "0.2"
 cbindgen = "0.27"
 wasm-bindgen = "=0.2.130"
 js-sys = "0.3"

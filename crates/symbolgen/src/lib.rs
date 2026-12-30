@@ -7,6 +7,8 @@
 pub use symbolgen_core as core;
 pub use symbolgen_payload as payload;
 pub use symbolgen_render as render;
+#[cfg(feature = "synth")]
+pub use symbolgen_synth as synth;
 
 pub use symbolgen_core::{
     encode, encode_with_options, CodewordInfo, EncodeError, EncodeOptions, EncodeResult, Geometry,

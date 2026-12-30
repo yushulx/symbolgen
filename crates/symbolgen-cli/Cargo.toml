@@ -13,7 +13,8 @@ name = "symbolgen"
 path = "src/main.rs"
 
 [dependencies]
-symbolgen = { path = "../symbolgen" }
+symbolgen = { path = "../symbolgen", features = ["synth"] }
+symbolgen-synth = { path = "../symbolgen-synth" }
 serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true

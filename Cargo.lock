@@ -119,6 +119,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "byteorder-lite"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
+
+[[package]]
 name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -529,6 +535,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "image-webp"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c8d2831f3eb9706eeac62164959a288f12c047a3c53b353c6c00d5d60eb5c7f"
+dependencies = [
+ "byteorder-lite",
+ "quick-error",
+]
+
+[[package]]
 name = "indexmap"
 version = "2.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -758,6 +774,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "quick-error"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -972,29 +994,31 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "symbolgen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
  "symbolgen-core",
  "symbolgen-payload",
  "symbolgen-render",
+ "symbolgen-synth",
  "thiserror 2.0.27",
 ]
 
 [[package]]
 name = "symbolgen-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "serde",
  "serde_json",
  "symbolgen",
+ "symbolgen-synth",
 ]
 
 [[package]]
 name = "symbolgen-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1003,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-ffi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cbindgen",
  "jni",
@@ -1014,7 +1038,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-payload"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "getrandom",
@@ -1025,7 +1049,7 @@ dependencies = [
 
 [[package]]
 name = "symbolgen-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "png",
  "serde",
@@ -1035,8 +1059,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "symbolgen-synth"
+version = "0.2.0"
+dependencies = [
+ "image-webp",
+ "png",
+ "serde",
+ "serde_json",
+ "symbolgen-core",
+ "symbolgen-payload",
+ "symbolgen-render",
+]
+
+[[package]]
+name = "symbolgen-synth-wasm"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "symbolgen-synth",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "symbolgen-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "js-sys",
  "serde",

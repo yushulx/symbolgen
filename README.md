@@ -4,8 +4,9 @@
 
 SymbolGen is a pure-Rust, cross-platform generator for machine-readable marks and structured
 payloads. It encodes barcodes (1D, stacked and 2D), builds and validates structured payloads
-(GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard), and renders symbols to RGBA, PNG, SVG and
-raw module matrices.
+(GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard), renders symbols to RGBA, PNG, SVG and
+raw module matrices, and synthesizes reproducible degraded test datasets with benchmark
+ground truth.
 
 The workspace builds for Windows, Linux, macOS, Android, iOS and WebAssembly
 (`wasm32-unknown-unknown`) from the same code base with no C toolchain dependencies.
@@ -26,8 +27,10 @@ for every `vX.Y.Z` tag. The links below always resolve to the newest release:
 | Checksums | [SHA256SUMS.txt](https://github.com/yushulx/symbolgen/releases/latest/download/SHA256SUMS.txt) | [Verification](docs/README.md#sdk-downloads) |
 
 Documentation: [docs/README.md](docs/README.md) ·
-[C ABI](docs/api/c-abi.md) · [Rust API](docs/api/rust.md) · [CLI](docs/api/cli.md) ·
-[Payload profiles](docs/api/payload-profiles.md) · [Architecture](docs/ARCHITECTURE.md).
+[Supported symbols & constants](docs/api/symbologies.md) · [C ABI](docs/api/c-abi.md) ·
+[Rust API](docs/api/rust.md) · [CLI](docs/api/cli.md) ·
+[Payload profiles](docs/api/payload-profiles.md) · [Synthetic datasets](docs/api/synth.md) ·
+[Architecture](docs/ARCHITECTURE.md).
 
 ## Workspace layout
 
@@ -36,10 +39,12 @@ Documentation: [docs/README.md](docs/README.md) ·
 | `symbolgen-core` | Symbology encoders and the structure-annotated `Symbol` IR |
 | `symbolgen-render` | RGBA/PNG/SVG renderers, built-in bitmap HRI font, rotation and colours |
 | `symbolgen-payload` | Structured payload profiles: GS1, AAMVA, BCBP, EMV MPM, VIN, MRZ, Tax Stamp, vCard |
-| `symbolgen` | Facade tying core, render and payload together plus flat JSON dispatch |
-| `symbolgen-ffi` | Stable C ABI (`symbolgen.h`), cdylib/staticlib for native and mobile apps |
-| `symbolgen-wasm` | `wasm-bindgen` bindings (`=0.2.130`) and the browser adapters in `sdks/web` |
-| `symbolgen-cli` | Command line tool (`encode`, `payload`, `symbologies`, `profiles`) |
+| `symbolgen-synth` | Deterministic scene synthesis, degradations and benchmark datasets (`barcode-benchmark/1.0`, `mrz-benchmark/1.0`, tax-stamp scenes) |
+| `symbolgen` | Facade tying core, render and payload together; `synth` feature re-exports `symbolgen-synth` |
+| `symbolgen-ffi` | Stable C ABI (`symbolgen.h` with `SYMBOLGEN_SYMBOLOGY_*` constants), cdylib/staticlib |
+| `symbolgen-wasm` | `wasm-bindgen` bindings (`=0.2.130`) and the browser API in `sdks/web` |
+| `symbolgen-synth-wasm` | Dedicated WebAssembly bindings for the synthetic dataset engine |
+| `symbolgen-cli` | Command line tool (`encode`, `payload`, `dataset`, `symbologies`, `profiles`) |
 
 ## Supported symbologies
 
@@ -59,6 +64,13 @@ Mail (OneCode), Australia Post 4-State.
 All matrix encoders implement Reed-Solomon error correction, placement and masking in Rust and are
 verified against golden module matrices.
 
+The exact identifiers for all 49 symbologies (canonical JSON/CLI names, Rust `SymbologyId`
+variants and `SYMBOLGEN_SYMBOLOGY_*` C macros) are listed in
+[docs/api/symbologies.md](docs/api/symbologies.md). MRZ is a structured payload profile rather than
+a symbology: `build_payload("mrz", fields)` (Rust), `payload_build` (WASM), `symbolgen payload
+build -p mrz` (CLI) and `symbolgen_payload_build` (C) produce ICAO 9303 TD1/TD2/TD3/MRVA/MRVB
+lines; see [How to generate MRZ](docs/api/symbologies.md#how-to-generate-mrz).
+
 ## Live demos
 
 These interactive demos on [Dynamsoft CodePool](https://www.dynamsoft.com/codepool/) run SymbolGen
@@ -66,13 +78,14 @@ locally in the browser (WebAssembly) to generate every barcode, QR code and payl
 
 | Demo | What it shows |
 | --- | --- |
-| [Barcode & QR Code Generator](https://www.dynamsoft.com/codepool/demos/barcode-qrcode-generator/) | 13 symbologies, multi-symbol grids, random payloads and stress-test datasets |
+| [Barcode & QR Code Generator](https://www.dynamsoft.com/codepool/demos/barcode-qrcode-generator/) | 13 symbologies, multi-symbol grids, random payloads and Rust-synthesized stress-test datasets |
 | [GS1 Barcode Generator](https://www.dynamsoft.com/codepool/demos/gs1-barcode-generator/) | GS1 DataBar, GS1-128, GS1 DataMatrix/QR, AI validation and Digital Link |
+| [MRZ Generator](https://www.dynamsoft.com/codepool/demos/mrz-generator/) | ICAO 9303 TD1/TD2/TD3/MRVA/MRVB documents, check digits and `mrz-benchmark/1.0` datasets |
 | [Driver License Generator](https://www.dynamsoft.com/codepool/demos/driver-license-generator/) | AAMVA v8/v9/v10 PDF417 cards across 71 jurisdictions |
 | [Boarding Pass Generator](https://www.dynamsoft.com/codepool/demos/boarding-pass-generator/) | IATA BCBP barcodes on PDF417, Aztec, QR and Data Matrix |
 | [EMV QR Code Generator](https://www.dynamsoft.com/codepool/demos/emv-qr-generator/) | EMVCo MPM payment payloads with CRC-16 |
 | [VIN Barcode Generator](https://www.dynamsoft.com/codepool/demos/vin-barcode-generator/) | VIN validation and Code 39 / Code 128 / QR / Data Matrix labels |
-| [Tax Stamp Generator](https://www.dynamsoft.com/codepool/demos/tax-stamp-generator/) | TS1, GS1, GS1 Digital Link and EU 2018/574 tax-stamp profiles |
+| [Tax Stamp Generator](https://www.dynamsoft.com/codepool/demos/tax-stamp-generator/) | TS1, GS1, GS1 Digital Link and EU 2018/574 tax-stamp profiles plus the Rust-rendered Scene Lab |
 | [vCard QR Code](https://www.dynamsoft.com/codepool/demos/vcard-qr-code/) | vCard contact QR codes with byte-capacity meter |
 | [GS1 2D POS Test Lab](https://www.dynamsoft.com/codepool/demos/gs1-2d-pos-test-lab/) | EAN-13 and GS1 Digital Link QR on packaging labels |
 | [Barcode Physics Lab](https://www.dynamsoft.com/codepool/demos/barcode-physics-lab/) | Three.js and Rapier scenes textured with live-generated labels |
@@ -128,6 +141,10 @@ const svg = sg.toSvg({ symbology: 'gs1-128', text: '(01)09501101530003(10)L0001'
   with the low-level exports.
 - `symbolgen-global.js` + `symbolgen_glue.js`: classic-script API exposing the synchronous global
   `SymbolGen` object for pages without a module loader.
+- `symbolgen-synth-global.js` + `symbolgen_synth_glue.js` + `symbolgen_synth_bg.wasm`: the
+  dedicated dataset engine exposing the asynchronous `window.SymbolGenSynth` API
+  (`openBarcodeSession`, `openMrzSession`, `taxStampRender`). It is loaded on demand so encoding
+  pages keep the smaller base bundle.
 
 See [docs/platforms/web.md](docs/platforms/web.md) for the full API, hosting and CSP notes.
 
@@ -140,6 +157,13 @@ wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen \
 wasm-bindgen --target no-modules --out-dir /tmp/nm --out-name symbolgen \
   target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
 cp /tmp/nm/symbolgen.js sdks/web/symbolgen_glue.js
+
+# Dedicated synth module (dataset sessions, MRZ datasets, tax-stamp scenes)
+cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --release
+wasm-bindgen --target no-modules --out-dir /tmp/nm-synth --out-name symbolgen_synth \
+  target/wasm32-unknown-unknown/release/symbolgen_synth_wasm.wasm
+cp /tmp/nm-synth/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
+cp /tmp/nm-synth/symbolgen_synth_bg.wasm sdks/web/symbolgen_synth_bg.wasm
 ```
 
 The `--target web` and `--target no-modules` bindings must use the same `--out-name` so their
@@ -163,6 +187,49 @@ and analysis), `mrz` (TD1/TD2/TD3/MRVA/MRVB with check digits, composite digits,
 and error injection), `taxstamp` (TS1, GS1, GS1 Digital Link, EU unit/aggregated, raw), and `vcard`
 (2.1/3.0/4.0 with escaping, folding and parsing).
 
+```rust
+use symbolgen::payload::build_payload;
+let mrz = build_payload("mrz", &serde_json::json!({
+    "format": "td3", "issuingState": "UTO", "surname": "ERIKSSON",
+    "givenNames": "ANNA MARIA", "documentNumber": "L898902C3",
+    "nationality": "UTO", "birthDate": "740812", "sex": "F",
+    "expiryDate": "120415", "optionalData": "ZE184226B"
+}))?;
+```
+
+See [docs/api/payload-profiles.md](docs/api/payload-profiles.md) for every field, and
+[How to generate MRZ](docs/api/symbologies.md#how-to-generate-mrz) for Rust, CLI, JS and C
+examples.
+
+## Synthetic datasets
+
+`symbolgen-synth` produces deterministic degraded test images with computed ground truth and
+benchmark-ready archives:
+
+```rust
+use symbolgen_synth::barcode::{preset_degradations, BarcodeDataset, BarcodeSpec};
+
+let (symbols, difficulty, ranges) = preset_degradations("mixed").unwrap();
+let mut dataset = BarcodeDataset::new(BarcodeSpec {
+    seed: "monday".into(),
+    samples: 4,
+    symbols,
+    difficulty,
+    degradations: ranges,
+    ..Default::default()
+});
+let annotation = dataset.annotations_value()?; // barcode-benchmark/1.0 schema
+let zip = dataset.build_zip()?;                // STORE archive: PNGs + annotations.json
+```
+
+```bash
+symbolgen dataset barcode --seed monday --samples 4 --preset mixed --zip barcode-stress.zip
+```
+
+The same engine is exposed through `window.SymbolGenSynth` in WebAssembly (barcode datasets,
+two-phase MRZ datasets in the `mrz-benchmark/1.0` schema, and tax-stamp scene renders). See
+[docs/api/synth.md](docs/api/synth.md) for the request fields, schemas, presets and APIs.
+
 ## CLI
 
 ```bash
@@ -170,6 +237,7 @@ cargo run -p symbolgen-cli -- encode -s qrcode -t HELLO -f svg
 cargo run -p symbolgen-cli -- encode -s code128 -t ABC123 --options '{"height":12}' -f png -o out.png
 cargo run -p symbolgen-cli -- payload build -p vin --fields '{"wmi":"1HG","vds":"CM826","year":"2003","plant":"A","serial":"004352"}'
 cargo run -p symbolgen-cli -- payload validate -p gs1 --fields '{"gtin":"09506000134352","lot":"L2601A"}'
+cargo run -p symbolgen-cli -- dataset barcode --seed monday --samples 4 --preset mixed --zip barcode-stress.zip
 ```
 
 ## C ABI
@@ -188,7 +256,8 @@ cargo test --workspace
 
 Golden fixtures compare encoders pixel-for-pixel against reference module matrices for Data Matrix,
 Data Matrix rectangular, Aztec, Micro QR, MicroPDF417, GS1-128 Composite, DotCode, MaxiCode,
-DataBar and extra 1D symbologies. Payload profiles have unit and round-trip tests.
+DataBar and extra 1D symbologies. Payload profiles have unit and round-trip tests, and
+`symbolgen-synth` has determinism and schema tests for barcode, MRZ and tax-stamp scenes.
 
 ## Licence and acknowledgements
 

@@ -218,6 +218,11 @@ ICAO Doc 9303 Machine Readable Zone: TD1 (3×30), TD2 (2×36), TD3 (2×44), MRVA
 - `validate_payload("mrz", fields)` returns `{ ok, issues, canonicalPayload, normalizedFields, checkDigits }`;
   transliteration warnings use severity `warning`, check digit problems use severity `error`.
 - `parse_payload("mrz", raw)` returns `{ format, fields, checks, allChecksValid, errors }`.
+- MRZ is a printed OCR-B text zone, not a barcode symbology: `build_payload("mrz", fields)` returns
+  the lines to print on a document (or pass to a 2D carrier if a barcode is wanted). For Rust, CLI,
+  JavaScript and C examples see [How to generate MRZ](symbologies.md#how-to-generate-mrz); for
+  degraded MRZ document datasets with `mrz-benchmark/1.0` ground truth see
+  [synth.md](synth.md#mrz-datasets).
 
 ```bash
 symbolgen payload validate -p mrz --fields '{"format":"td3","issuingState":"UTO","surname":"ERIKSSON","givenNames":"ANNA MARIA","documentNumber":"L898902C3","birthDate":"740812","sex":"F","expiryDate":"120415","optionalData":"ZE184226B"}'

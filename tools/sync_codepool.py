@@ -13,6 +13,9 @@ FILES = [
     "symbolgen_glue.js",
     "symbolgen.mjs",
     "symbolgen-global.js",
+    "symbolgen_synth_glue.js",
+    "symbolgen_synth_bg.wasm",
+    "symbolgen-synth-global.js",
 ]
 
 
@@ -33,7 +36,7 @@ def main() -> None:
     wasm_bytes = (dst / "symbolgen_bg.wasm").read_bytes()
     meta = {
         "engine": "symbolgen",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wasmSha256": hashlib.sha256(wasm_bytes).hexdigest(),
         "wasmBytes": len(wasm_bytes),
     }

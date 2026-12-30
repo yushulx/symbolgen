@@ -46,6 +46,11 @@ WEB_FILES = (
     "symbolgen_glue.js",
     "symbolgen.d.ts",
     "symbolgen_bg.wasm.d.ts",
+    "symbolgen_synth_bg.wasm",
+    "symbolgen_synth_glue.js",
+    "symbolgen-synth-global.js",
+    "symbolgen_synth.d.ts",
+    "symbolgen_synth_bg.wasm.d.ts",
 )
 ANDROID_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 

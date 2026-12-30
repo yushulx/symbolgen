@@ -58,7 +58,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 `AusPost`, `Patch`.
 
 Resolve a string name with `symbolgen::resolve_symbology("gs1-128composite")` or
-`SymbologyId::from_name("datamatrixrectangular")`.
+`SymbologyId::from_name("datamatrixrectangular")`. The canonical name, Rust variant, C
+macro and category for every symbology are listed together in
+[symbologies.md](symbologies.md#symbology-constants). MRZ is a payload profile (`mrz`), not a
+symbology; see [How to generate MRZ](symbologies.md#how-to-generate-mrz).
+
+### Synthetic datasets
+
+Enable the `synth` feature to access the deterministic dataset engine through the facade
+(`symbolgen::synth`), or depend on the `symbolgen-synth` crate directly:
+
+```toml
+symbolgen = { path = "crates/symbolgen", features = ["synth"] }
+```
+
+```rust
+use symbolgen::synth::barcode::{preset_degradations, BarcodeDataset, BarcodeSpec};
+
+let (symbols, difficulty, ranges) = preset_degradations("mixed").unwrap();
+let mut ds = BarcodeDataset::new(BarcodeSpec {
+    seed: "monday".into(), samples: 2, symbols, difficulty,
+    degradations: ranges, ..Default::default()
+});
+let png = ds.sample_png(0)?;
+let annotation = ds.annotations_value()?;
+let zip = ds.build_zip()?;
+```
+
+MRZ datasets (`symbolgen_synth::mrz::MrzDataset`) and tax-stamp scenes
+(`symbolgen_synth::taxstamp::render_scene`) follow the same determinism contract; see
+[synth.md](synth.md).
 
 ## Encoding and rendering functions
 

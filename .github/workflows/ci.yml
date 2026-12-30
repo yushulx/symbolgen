@@ -80,7 +80,16 @@ jobs:
           wasm-bindgen --target no-modules --out-dir /tmp/symbolgen-nm --out-name symbolgen \
             target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
           cp /tmp/symbolgen-nm/symbolgen.js sdks/web/symbolgen_glue.js
+      - run: cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --release
+      - run: |
+          wasm-bindgen --target no-modules --out-dir /tmp/symbolgen-synth --out-name symbolgen_synth \
+            target/wasm32-unknown-unknown/release/symbolgen_synth_wasm.wasm
+          cp /tmp/symbolgen-synth/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
+          cp /tmp/symbolgen-synth/symbolgen_synth_bg.wasm sdks/web/symbolgen_synth_bg.wasm
+          cp /tmp/symbolgen-synth/symbolgen_synth.d.ts sdks/web/symbolgen_synth.d.ts
+          cp /tmp/symbolgen-synth/symbolgen_synth_bg.wasm.d.ts sdks/web/symbolgen_synth_bg.wasm.d.ts
       - run: node tools/wasm_smoke.mjs
+      - run: node tools/wasm_synth_smoke.mjs
       - run: python tools/wasm_size_check.py
       - run: >-
           python tools/package_release.py build

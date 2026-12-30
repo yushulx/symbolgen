@@ -16,6 +16,7 @@ Usage: symbolgen <COMMAND>
 Commands:
   encode       Encode a symbol and render it
   payload      Validate, build or parse structured payloads
+  dataset      Generate reproducible synthetic datasets (benchmark schemas and ZIP archives)
   symbologies  List supported symbology names
   profiles     List supported structured payload profiles
   help         Print this message or the help of the given subcommand(s)
@@ -209,6 +210,22 @@ auspost
 patch
 ```
 
+## `symbolgen dataset barcode`
+
+Generates a reproducible barcode stress dataset in the `barcode-benchmark/1.0` schema:
+
+```bash
+symbolgen dataset barcode --seed monday --samples 4 --symbols 4 --symbology mixed --preset mixed --zip barcode-stress.zip
+symbolgen dataset barcode --seed clean --samples 1 --symbology qrcode --preset clean --out out-dir
+```
+
+Options: `--seed`, `--samples` (1-60), `--symbols` (1-16, defaults from the preset), `--symbology`
+(canonical name or `mixed`), `--payload` (pinned payload), `--preset` (`clean`, `easy`, `medium`,
+`hard`, `mixed`), `--degradations '<json>'` (overrides preset ranges), `--backgrounds <dir>`
+(optional `<name>.webp` / `<name>.png` artwork), `--zip <file>` (STORE archive with PNG samples and
+`annotations.json`), `--out <dir>` (individual PNG files plus `annotations.json`) and
+`--generated <timestamp>`. See [synth.md](synth.md) for the schema, degradation ids and presets.
+
 ## `symbolgen profiles`
 
 Prints the payload profile metadata as a single JSON array line (formatted here for readability):
@@ -223,7 +240,8 @@ Prints the payload profile metadata as a single JSON array line (formatted here 
   { "id": "emv", "description": "EMVCo Merchant-Presented Mode payment QR TLV payload", "symbologies": ["qrcode"] },
   { "id": "vin", "description": "ISO 3779 / FMVSS 115 Vehicle Identification Number",
     "symbologies": ["code39", "code128", "qrcode", "datamatrix"] },
-  { "id": "mrz", "description": "ICAO Doc 9303 Machine Readable Zone (TD1/TD2/TD3/MRVA/MRVB)", "symbologies": ["mrz"] },
+  { "id": "mrz", "description": "ICAO Doc 9303 Machine Readable Zone (TD1/TD2/TD3/MRVA/MRVB) text and document datasets",
+    "symbologies": ["pdf417", "azteccode", "qrcode", "datamatrix"] },
   { "id": "taxstamp", "description": "Excise tax-stamp profiles (TS1, GS1, GS1 Digital Link, EU 2018/574, raw)",
     "symbologies": ["datamatrix", "qrcode", "dotcode", "code128", "gs1datamatrix"] },
   { "id": "vcard", "description": "vCard 2.1 / 3.0 / 4.0 contact payload", "symbologies": ["qrcode"] }

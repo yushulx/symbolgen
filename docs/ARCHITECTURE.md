@@ -49,9 +49,21 @@ orientations.
 canonical text (or GS1 FNC1 bytes) plus validation issues with optional fix descriptors, and can
 parse raw payloads back into structured fields with checksum verdicts.
 
+## Synthetic datasets
+
+`symbolgen-synth` (and its optional facade re-export `symbolgen::synth`) layers deterministic
+dataset generation on top of the encoders and payload profiles: a seeded mulberry32 RNG,
+homography/cylinder warps, printing artefacts, camera degradations, computed ground-truth quads,
+benchmark annotations (`barcode-benchmark/1.0`,
+`mrz-benchmark/1.0`) and STORE-only ZIP archives. `symbolgen-synth-wasm` exposes it through a
+dedicated WebAssembly module (`symbolgen_synth_bg.wasm`) so the base encoding bundle stays small.
+See `docs/api/synth.md`.
+
 ## Bindings
 
 - `symbolgen-ffi`: C ABI with panic guards and thread-local error reporting.
 - `symbolgen-wasm`: flat JSON request API over `wasm-bindgen`, the ESM wrapper (`symbolgen.mjs`)
   and the classic-script global API (`symbolgen-global.js`).
-- `symbolgen-cli`: clap front end over the Rust facade.
+- `symbolgen-synth-wasm`: dedicated synth bindings and the asynchronous global
+  `window.SymbolGenSynth` API (`symbolgen-synth-global.js`).
+- `symbolgen-cli`: clap front end over the Rust facade, including `dataset barcode`.

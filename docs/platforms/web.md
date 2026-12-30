@@ -18,10 +18,13 @@ Archive layout:
 | --- | --- |
 | `symbolgen.mjs` | **Recommended** high-level ESM API (`SymbolGen` class, promise-based init). |
 | `symbolgen.js` | `wasm-bindgen --target web` ES module glue (default export `init`, named exports below). |
-| `symbolgen_bg.wasm` | WebAssembly binary, about 1.2 MB raw / 453 KB gzip. |
+| `symbolgen_bg.wasm` | Base WebAssembly binary, about 1.24 MB raw / 454 KB gzip. |
 | `symbolgen.d.ts`, `symbolgen_bg.wasm.d.ts` | TypeScript declarations. |
 | `symbolgen-global.js` | Classic-script API exposing the synchronous global `SymbolGen` object. |
 | `symbolgen_glue.js` | `wasm-bindgen --target no-modules` glue loaded by `symbolgen-global.js`. |
+| `symbolgen-synth-global.js` | Classic-script dataset engine API (`window.SymbolGenSynth`, asynchronous, loaded on demand). |
+| `symbolgen_synth_bg.wasm` | Dedicated synth WebAssembly binary, about 1.37 MB raw / 514 KB gzip. |
+| `symbolgen_synth_glue.js`, `symbolgen_synth.d.ts`, `symbolgen_synth_bg.wasm.d.ts` | Glue and TypeScript declarations for the synth module. |
 
 The engine is single-threaded; no `SharedArrayBuffer`, COOP or COEP headers are required. For
 parallel batch generation run several independent instances in Web Workers.
@@ -73,10 +76,11 @@ Works directly with `<script type="module">` and without a bundler:
 | `encode(request)` | `SymbolGenSymbol` | `request` carries `symbology`, `text` and options. |
 | `toPng(request)`, `toSvg(request)`, `toRgba(request)`, `matrix(request)` | `Uint8Array`, string, `{width,height,data}`, `{width,height,modules}` | One-shot encode and render. |
 | `payloadProfiles()` | array | Profile metadata. |
-| `payloadBuild(profile, fields)` | string | Canonical payload. |
+| `buildPayload(profile, fields)` | string | Canonical payload. |
 | `validatePayload(profile, fields)` | object | ValidationResult. |
 | `parsePayload(profile, rawText)` | object | ParseResult (`profile` may be `"auto"`). |
 | `applyFix(fields, fix)` | object | Updated fields. |
+| `expectedFields(profile, fields)` | object | Independent ground-truth fields. |
 
 `SymbolGenSymbol` methods: `structure()`, `renderRgba(renderOptions)`, `toPng(renderOptions)`,
 `toSvg(renderOptions)`, `matrix(renderOptions)`, `free()`. Render options are merged over the
@@ -122,10 +126,10 @@ const svg = render_svg(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scal
 
 For pages without a module loader, `symbolgen-global.js` exposes a synchronous global `SymbolGen`
 object. It loads `symbolgen_glue.js` and `symbolgen_bg.wasm` synchronously from the same directory
-as the script; query string parameters such as `?v=0.1.0` are forwarded to both requests.
+as the script; query string parameters such as `?v=0.2.0` are forwarded to both requests.
 
 ```html
-<script src="./vendor/symbolgen/symbolgen-global.js?v=0.1.0"></script>
+<script src="./vendor/symbolgen/symbolgen-global.js?v=0.2.0"></script>
 <script>
   SymbolGen.toCanvas('barcode', {
     symbology: 'gs1-128',
@@ -165,7 +169,7 @@ See the [C ABI reference](../api/c-abi.md#request-json) for the full option list
 - **MIME type**: serve `.wasm` as `application/wasm`. IIS, nginx, Apache, GitHub Pages and most
   static hosts already do. If the file is returned as `text/plain` or HTML, wasm compilation fails;
   check the Network panel for `symbolgen_bg.wasm`.
-- **Caching**: use a version query (`symbolgen-global.js?v=0.1.0`, `symbolgen.mjs?v=0.1.0`) or
+- **Caching**: use a version query (`symbolgen-global.js?v=0.2.0`, `symbolgen.mjs?v=0.2.0`) or
   immutable hashed filenames and update it when you replace the files. The ESM wrapper can pass
   `wasmUrl` with your own version.
 - **No COOP/COEP or threads**: the binary is single-threaded. Multi-threaded batch work is done
@@ -206,3 +210,45 @@ these commands and packages the result as `symbolgen-web.tar.gz`.
 | `Refused to evaluate a string as JavaScript because 'unsafe-eval' is not allowed` | Use the ESM path (`symbolgen.mjs`), or allow `'unsafe-eval'` for the classic global script. |
 | `SharedArrayBuffer`/COOP errors | Not caused by SymbolGen; the engine never uses threads or shared memory. Check other scripts on the page. |
 | Slow first render in classic mode | Compiling ~1.2 MB of WASM blocks the main thread once per page; reuse the loaded page state and use Workers for batch workloads. |
+
+
+## Synthetic datasets (`SymbolGenSynth`)
+
+The base bundle renders symbols; the separate `symbolgen-synth-global.js` bundle generates
+reproducible degraded datasets and scene renders from `symbolgen_synth_bg.wasm`:
+
+```html
+<script src="./vendor/symbolgen/symbolgen-global.js"></script>
+<script src="./vendor/symbolgen/symbolgen-synth-global.js"></script>
+<script>
+  async function build() {
+    const session = await SymbolGenSynth.openBarcodeSession({
+      seed: 'monday', samples: 2, symbols: 2, symbology: 'mixed',
+      difficulty: true,
+      degradations: { module: [3, 4], frame: [1.4, 2.2], rotate: [-6, 6], noise: [0, 6] }
+    }, { backgroundsBaseUrl: './backgrounds/' });
+    for (let i = 0; i < session.count(); i++) {
+      const sample = session.sample(i);       // { meta, png, blob }
+      console.log(sample.meta.name, sample.meta.width, sample.meta.barcodes);
+    }
+    const annotation = session.annotations(); // barcode-benchmark/1.0 object
+    const zip = session.buildZip();           // Uint8Array (STORE archive)
+    session.dispose();
+  }
+</script>
+```
+
+`SymbolGenSynth` methods:
+
+| Method | Returns | Notes |
+| --- | --- | --- |
+| `ready()` | `Promise` | Loads the synth glue and wasm on first call; safe to call repeatedly. |
+| `version()` | `Promise<string>` | Synth module version. |
+| `barcodeBackgroundNames()` | `Promise<string[]>` | Built-in background names (36). |
+| `openBarcodeSession(spec, options?)` | `Promise<session>` | `options.backgroundsBaseUrl` preloads `<name>.webp` artwork. Session: `count()`, `sampleMeta(i)`, `samplePng(i)`, `sample(i)`, `annotations()`, `buildZip()`, `seedInfo()`, `dispose()`. |
+| `openMrzSession(spec)` | `Promise<session>` | Two-phase MRZ dataset: `plan(i)` returns the identity/MRZ text; draw the document face, then `renderSample(i, rgba, width, height, mrzRect)`; read `samplePng(i)`, `annotations()`, `buildZip()`, `dispose()`. |
+| `taxStampRender(request, backgroundBytes, symbolPngBytes)` | `Promise<{png, meta}>` | Renders a planar/cylindrical tax-stamp scene from a request object, background PNG/WebP bytes and symbol PNG bytes. |
+
+The classic wrapper loads its glue with indirect `eval`, so CSP policies that allow classic
+scripts must include `'unsafe-eval'` for the synth module. The module is only fetched when one of
+the methods above is called.

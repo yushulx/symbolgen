@@ -9,10 +9,12 @@ WebAssembly without C toolchain dependencies.
 | Document | What it covers |
 | --- | --- |
 | **Getting started** (this page) | SDK downloads, archive layout, checksum verification, quick start |
+| [Supported symbols and constants](api/symbologies.md) | All 49 symbology identifiers, Rust variants, C macros and the 8 payload/document profiles including MRZ |
 | [C ABI reference](api/c-abi.md) | Every exported C function, struct ownership, error handling, request JSON |
-| [Rust API reference](api/rust.md) | Facade functions, `EncodeOptions`, `RenderOptions`, `Symbol` IR, payload API |
-| [CLI reference](api/cli.md) | `symbolgen encode`, `payload`, `symbologies`, `profiles` |
+| [Rust API reference](api/rust.md) | Facade functions, `EncodeOptions`, `RenderOptions`, `Symbol` IR, payload API, synth feature |
+| [CLI reference](api/cli.md) | `symbolgen encode`, `payload`, `dataset`, `symbologies`, `profiles` |
 | [Payload profiles](api/payload-profiles.md) | Field names, validation, fixes, parsing and expected output for all 8 profiles |
+| [Synthetic datasets](api/synth.md) | Barcode/MRZ benchmark datasets, tax-stamp scene rendering, WASM/CLI/Rust APIs |
 | [Architecture](ARCHITECTURE.md) | Data flow, encoder design, renderer, bindings |
 | [Windows guide](platforms/windows.md) | DLL / static library, C, C#, MSVC examples |
 | [Linux guide](platforms/linux.md) | Shared / static library, GCC example, rpath and install notes |
@@ -36,7 +38,7 @@ Every link below resolves to the newest release, and every tag `vX.Y.Z` keeps th
 | macOS | Apple Silicon (arm64) | [`symbolgen-macos-arm64.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-macos-arm64.tar.gz) | `include/symbolgen.h`, `lib/libsymbolgen.dylib`, `lib/libsymbolgen.a` | [macOS](platforms/macos.md) |
 | Android | arm64-v8a, armeabi-v7a, x86_64 | [`symbolgen-android.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-android.tar.gz) | `jniLibs/<abi>/libsymbolgen.so`, `java/com/symbolgen/SymbolGen.java`, `include/symbolgen.h` | [Android](platforms/android.md) |
 | iOS | arm64 device | [`symbolgen-ios.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-ios.tar.gz) | `include/symbolgen.h`, `lib/libsymbolgen.a` | [iOS](platforms/ios.md) |
-| Web | wasm32 | [`symbolgen-web.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-web.tar.gz) | `symbolgen.js`, `symbolgen_bg.wasm`, `symbolgen.mjs`, `symbolgen-global.js`, `symbolgen_glue.js`, TypeScript declarations | [Web](platforms/web.md) |
+| Web | wasm32 | [`symbolgen-web.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-web.tar.gz) | `symbolgen.js`, `symbolgen_bg.wasm`, `symbolgen.mjs`, `symbolgen-global.js`, `symbolgen_glue.js`, `symbolgen-synth-global.js`, `symbolgen_synth_bg.wasm`, `symbolgen_synth_glue.js`, TypeScript declarations | [Web](platforms/web.md) |
 | Checksums | — | [`SHA256SUMS.txt`](https://github.com/yushulx/symbolgen/releases/latest/download/SHA256SUMS.txt) | SHA-256 of every archive in the release | — |
 
 Every archive also contains `README.md`, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` and
@@ -60,7 +62,7 @@ Invoke-WebRequest -Uri https://github.com/yushulx/symbolgen/releases/latest/down
 Expand-Archive .\symbolgen-windows-x64.zip -DestinationPath symbolgen
 ```
 
-Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.1.0`).
+Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.2.0`).
 Archives are written with fixed timestamps so identical inputs produce identical files and stable
 checksums.
 

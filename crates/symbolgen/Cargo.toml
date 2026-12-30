@@ -8,10 +8,15 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
+[features]
+default = []
+synth = ["dep:symbolgen-synth"]
+
 [dependencies]
 symbolgen-core = { path = "../symbolgen-core" }
 symbolgen-render = { path = "../symbolgen-render" }
 symbolgen-payload = { path = "../symbolgen-payload" }
+symbolgen-synth = { path = "../symbolgen-synth", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -55,8 +55,8 @@ pub fn list_profiles() -> Value {
                         vec!["code39", "code128", "qrcode", "datamatrix"],
                     ),
                     "mrz" => (
-                        "ICAO Doc 9303 Machine Readable Zone (TD1/TD2/TD3/MRVA/MRVB)",
-                        vec!["mrz"],
+                        "ICAO Doc 9303 Machine Readable Zone (TD1/TD2/TD3/MRVA/MRVB) text and document datasets",
+                        vec!["pdf417", "azteccode", "qrcode", "datamatrix"],
                     ),
                     "taxstamp" => (
                         "Excise tax-stamp profiles (TS1, GS1, GS1 Digital Link, EU 2018/574, raw)",

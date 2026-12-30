@@ -158,6 +158,10 @@ export class SymbolGen {
   applyFix(fields, fix) {
     return JSON.parse(wasm.payload_apply_fix(JSON.stringify(fields), JSON.stringify(fix)));
   }
+
+  expectedFields(profile, fields) {
+    return JSON.parse(wasm.payload_expected(profile, JSON.stringify(fields)));
+  }
 }
 
 export default SymbolGen;
