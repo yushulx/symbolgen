@@ -12,7 +12,7 @@ fn json_num_arr(v: &Value) -> Vec<i64> {
 }
 
 #[test]
-fn databar_limited_matches_bwip_golden() {
+fn databar_limited_matches_golden() {
     let data: Value = serde_json::from_str(include_str!("fixtures/golden_raw.json")).unwrap();
     let mut pass = 0;
     let mut total = 0;
@@ -24,22 +24,22 @@ fn databar_limited_matches_bwip_golden() {
         let text = e["text"].as_str().unwrap();
         let sym = encode_with_options(SymbologyId::DataBarLimited, text, &EncodeOptions::default())
             .unwrap();
-        let bwip_sbs: Vec<u16> = e["sbs"]
+        let golden_sbs: Vec<u16> = e["sbs"]
             .as_array()
             .unwrap()
             .iter()
             .map(|v| v.as_u64().unwrap() as u16)
             .collect();
-        let bwip_modules = runs_to_modules(&bwip_sbs);
+        let golden_modules = runs_to_modules(&golden_sbs);
         let (_, _, mine_modules) = sym.core_matrix();
-        if mine_modules == bwip_modules {
+        if mine_modules == golden_modules {
             pass += 1;
         } else {
             eprintln!(
-                "DataBarLimited mismatch for {}: mine len {} bwip len {}",
+                "DataBarLimited mismatch for {}: mine len {} golden len {}",
                 text,
                 mine_modules.len(),
-                bwip_modules.len()
+                golden_modules.len()
             );
         }
     }
@@ -114,7 +114,7 @@ fn databar_expanded_stage_and_output_match_golden() {
             local_errs.push("checksum".to_string());
         }
 
-        // Final output comparison against bwip.raw
+        // Final output comparison against golden raw arrays
         let raw = &case["raw"];
         if !stacked {
             if let Some(bs) = raw["sbs"].as_array() {
@@ -137,7 +137,7 @@ fn databar_expanded_stage_and_output_match_golden() {
             if w as usize != pw || h as usize != py {
                 local_errs.push("final-dims".to_string());
             } else if mine_dark != b_pixs {
-                // bwip raw pixs might be unexpanded logical rows: expand rowheights if needed
+                // Golden raw pixs might be unexpanded logical rows: expand rowheights if needed
                 let logical = b_pixs.len() / pw;
                 if logical < h as usize {
                     // Expand via rowheights unknown in rawOut: compare compressed rows equality instead

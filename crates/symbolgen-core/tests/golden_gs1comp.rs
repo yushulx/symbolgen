@@ -1,4 +1,4 @@
-//! Golden comparison of the GS1-128 Composite encoder against bwip-js rendered bitmaps.
+//! Golden comparison of the GS1-128 Composite encoder against golden rendered bitmaps.
 
 use serde_json::Value;
 use symbolgen_core::encode_with_options;

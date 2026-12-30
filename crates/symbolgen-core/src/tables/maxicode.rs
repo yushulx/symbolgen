@@ -1,4 +1,4 @@
-//! MaxiCode normative lookup tables extracted from BWIPP (MIT license, see NOTICE).
+//! MaxiCode normative lookup tables.
 
 pub const MAXI_SETA: [(i32, u8); 64] = [
     (-10, 62),

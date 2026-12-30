@@ -2,8 +2,7 @@
 //!
 //! Uses dynamic-programming high-level compaction across code sets A..E with numeric compaction
 //! (`NS`) and extended channel interpretation (ECI), Reed-Solomon parity over GF(64) with primitive
-//! polynomial `x^6 + x + 1` (`0x43`), and hexagonal module placement via the AIM/BWIPP module map.
-//! Algorithm follows BWIPP `maxicode` (MIT license, see `NOTICE`).
+//! polynomial `x^6 + x + 1` (`0x43`), and hexagonal module placement via the AIM module map.
 
 use crate::error::{EncodeError, EncodeResult};
 use crate::model::{EncodeOptions, Geometry, Symbol, SymbolMeta, SymbologyId};

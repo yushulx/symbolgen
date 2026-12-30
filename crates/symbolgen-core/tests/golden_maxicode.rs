@@ -1,10 +1,10 @@
-//! Differential tests comparing MaxiCode high-level, ECC and hex module placement against bwip-js.
+//! Differential tests comparing MaxiCode high-level, ECC and hex module placement against golden vectors.
 
 use serde_json::Value;
 use symbolgen_core::{encoders::maxicode::encode_maxicode_debug, EncodeOptions};
 
 #[test]
-fn maxicode_matches_bwip_golden() {
+fn maxicode_matches_golden() {
     let raw = include_str!("fixtures/maxi_golden.json");
     let cases: Vec<Value> = serde_json::from_str(raw).expect("valid golden JSON");
 

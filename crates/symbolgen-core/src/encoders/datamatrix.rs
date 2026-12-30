@@ -1,6 +1,6 @@
 //! Data Matrix ECC200 encoder (ISO/IEC 16022), including rectangular and DMRE sizes.
 //!
-//! The implementation follows the BWIPP Data Matrix encoder algorithms: a high-level
+//! The implementation follows the reference Data Matrix encoder algorithms: a high-level
 //! encodation state machine (ASCII, C40, Text, X12, EDIFACT and Base 256 modes with dynamic
 //! mode switching), GF(256) Reed-Solomon error correction (`x^8 + x^5 + x^3 + x^2 + 1`) with
 //! block interleaving, and the ECC200 module placement and finder-border layout.
@@ -15,7 +15,7 @@ use crate::model::{
     SymbolMeta, SymbologyId,
 };
 
-// Special character markers used by BWIPP's input preprocessing and encodation state machine.
+// Special character markers used by input preprocessing and the encodation state machine.
 const FNC1: i32 = -1;
 const PROG: i32 = -2;
 const M05: i32 = -3;
@@ -734,7 +734,7 @@ fn is_fn(ch: i32) -> bool {
     ch < 0
 }
 
-/// Emulates single-precision real storage used by the BWIPP PostScript numeric model.
+/// Emulates single-precision real storage for the encoder numeric model.
 fn f32_real(v: f64) -> f64 {
     if v.fract() == 0.0 && (-2_147_483_648.0..=2_147_483_647.0).contains(&v) {
         v
@@ -1385,7 +1385,7 @@ fn gf_mul(a: u8, b: u8, alog: &[u8; 256], log: &[u8; 256]) -> u8 {
 }
 
 /// Generator polynomial coefficients for `prod_{i=1..k} (x - alpha^i)` (low order first, leading
-/// term omitted), matching the BWIPP `datamatrix.gencoeffs` procedure.
+/// term omitted), matching the reference coefficient generator.
 fn dm_gencoeffs(k: usize, alog: &[u8; 256], log: &[u8; 256]) -> Vec<u8> {
     let mut coeffs = vec![0u8; k + 1];
     coeffs[0] = 1;
@@ -1402,7 +1402,7 @@ fn dm_gencoeffs(k: usize, alog: &[u8; 256], log: &[u8; 256]) -> Vec<u8> {
     coeffs
 }
 
-/// Parses `^` caret escapes matching BWIPP `parseinput` with FNC1/PROG/ECI support.
+/// Parses `^` caret escapes matching the reference `parseinput` behavior with FNC1/PROG/ECI support.
 pub(crate) fn parse_symbol_input(
     text: &[u8],
     parse: bool,

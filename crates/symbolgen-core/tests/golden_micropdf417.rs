@@ -42,7 +42,7 @@ fn golden_micropdf417_fixture() {
                 .iter()
                 .map(|v| v.as_u64().unwrap() as u8)
                 .collect();
-            // bwip-js raw returns the logical module rows; rowmult is applied by the renderer.
+            // Golden raw data stores the logical module rows; rowmult is applied by the renderer.
             let rowmult = opts.row_mult.map(|v| v as usize).unwrap_or(2);
             let mut exp: Vec<u8> = Vec::with_capacity(exp_w * exp_h);
             for lr in 0..(exp_h / rowmult) {

@@ -1,7 +1,6 @@
 //! DotCode and GS1 DotCode encoders.
 //!
-//! Algorithm and high-level mode-selection rules follow the AIM DotCode specification as
-//! implemented by BWIPP `dotcode` / `gs1dotcode` (MIT license, see repository `NOTICE`).
+//! Algorithm and high-level mode-selection rules follow the AIM DotCode specification.
 //! Codewords, Reed-Solomon parity over GF(113) (generator polynomial roots `3^1..3^NC`),
 //! four mask patterns, dot placement and edge/void scoring are deterministic so results
 //! can be compared bit-for-bit with reference encoders and read by DotCode scanners.
@@ -40,7 +39,7 @@ fn cval(key: i32) -> i32 {
         .unwrap_or_else(|| panic!("DotCode C-mode value missing for key {key}"))
 }
 
-/// Maps BWIPP BIN-mode special constants to DotCode codewords (`BINvals` dictionary).
+/// Maps BIN-mode special constants to DotCode codewords.
 fn binval(key: i32) -> i32 {
     match key {
         code::SC2 => 103,
@@ -73,7 +72,7 @@ pub fn parse_dot_input(
     parse_caret_input(text, parse, parsefnc, eci, Some(code::FN1), Some(code::FN3))
 }
 
-/// General caret escape parser matching BWIPP `parseinput` with configurable FNC values.
+/// General caret escape parser with configurable FNC values.
 pub fn parse_caret_input(
     text: &[u8],
     parse: bool,
@@ -107,7 +106,7 @@ pub fn parse_caret_input(
                     handled = true;
                 }
             }
-            // ^XX two-letter control names fallback (BWIPP ctrl keys with 2 letters only).
+            // ^XX two-letter control names fallback (control keys with 2 letters only).
             if !handled && i + 3 <= text.len() {
                 let name = std::str::from_utf8(&text[i + 1..i + 3]).unwrap_or("");
                 if let Some(pos) = CTRL_NAMES
@@ -221,7 +220,7 @@ fn gs1_dot_input(text: &str) -> EncodeResult<Vec<i32>> {
             "input data is too long",
         ));
     }
-    // Build `^FNC1`-joined ASCII text just like BWIPP gs1dotcode, then let parse_dot_input resolve FNC1.
+    // Build `^FNC1`-joined ASCII text for GS1 DotCode, then let parse_dot_input resolve FNC1.
     let mut composed = String::from("^FNC1");
     if text.trim_start().starts_with('(') {
         let elements = gs1::parse_ai_elements(text)?;

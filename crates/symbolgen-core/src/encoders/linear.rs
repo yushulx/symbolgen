@@ -1015,7 +1015,7 @@ pub fn encode_itf(sym: SymbologyId, text: &str, opts: &EncodeOptions) -> EncodeR
             s.push(chk);
         }
         if s.len() % 2 == 1 {
-            // bwip default interleaved2of5 prepends leading zero for odd digit counts (or pad option).
+            // interleaved2of5 prepends a leading zero for odd digit counts by default (or with the pad option).
             s.insert(0, '0');
         }
     }
@@ -1030,7 +1030,7 @@ pub fn encode_itf(sym: SymbologyId, text: &str, opts: &EncodeOptions) -> EncodeR
             runs.push(u16::from(ITF_SPACE_WIDTHS[b][k]));
         }
     }
-    // Stop pattern matching verified bwip layout: [2, 1, 1, 1] (bar2 space1 bar1 space1 trailing slot)
+    // Verified stop pattern layout: [2, 1, 1, 1] (bar2 space1 bar1 space1 trailing slot)
     runs.extend_from_slice(&[2, 1, 1, 1]);
 
     let hri = s.clone();
@@ -1061,7 +1061,7 @@ pub fn encode_msi(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> {
     }
     let hri = s.clone();
     if include_check {
-        // Exact integer Luhn Mod-10 (fixes float64 precision loss in bwip-js for >=19 digits).
+        // Exact integer Luhn Mod-10 (avoids float64 precision loss for >=19 digits).
         let chk = luhn_check(&s)?;
         s.push(chk);
         if !opts.include_check.map(|_| false).unwrap_or(true) {
@@ -1102,7 +1102,7 @@ pub fn encode_pharmacode(text: &str) -> EncodeResult<Symbol> {
             "Pharmacode value must be between 3 and 131070",
         ));
     }
-    // Standard BWIPP algorithm: write (n + 1) in base 2, drop the leading '1' bit;
+    // Standard algorithm: write (n + 1) in base 2, drop the leading '1' bit;
     // remaining bit '0' -> narrow bar (1 module), bit '1' -> wide bar (3 modules), space = 2 modules.
     let binary = format!("{:b}", n + 1);
     let body = &binary[1..];
@@ -1155,10 +1155,8 @@ pub fn encode_codabar(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> 
     }
     let include_check = opts.include_check.unwrap_or(false);
     if include_check {
-        // Codabar Mod-16 check character over all characters including start/stop using charvals:
-        // charvals mapping in BWIPP: digits 0..9 -> 0..9, '-'=10? Standard Codabar Mod-16 values: 0-9, '-'=10? Use BWIPP charvals table:
-        // digits 0..9 => 0..9, '-' => 10? Let's use standard Codabar weight table (0-9=0..9, '-'=10 is wrong: '-'=10? Actually Codabar values: '-'=10, '$'=11, ':'=12? no).
-        // Simplified exact Codabar checksum table (0..9 -> 0..9, '-'->10, '$'->11, ':'->12? Verify only used when includecheck=true).
+        // Codabar Mod-16 check character over all characters including start/stop, using the
+        // standard value table (0-9 -> 0-9, '- $ : / . +' -> 10-15, A-D -> 16-19).
         let val_of = |c: char| -> u32 {
             match c {
                 '0'..='9' => c as u32 - '0' as u32,

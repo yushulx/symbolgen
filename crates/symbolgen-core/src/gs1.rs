@@ -11,7 +11,7 @@ pub struct Gs1Element {
 
 /// Two-digit AI prefixes whose elements have fixed length and therefore never
 /// require a trailing FNC1 separator before the next element.
-/// Mirrors GS1 General Specifications fixed-length rules used by BWIPP `gs1process`.
+/// Applies GS1 General Specifications fixed-length rules.
 pub fn is_fixed_length_prefix(ai: &str) -> bool {
     let p: String = ai.chars().take(2).collect();
     matches!(

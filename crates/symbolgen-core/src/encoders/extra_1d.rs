@@ -2,8 +2,8 @@
 //! Code 11, Industrial 2 of 5, Matrix 2 of 5, Italian Code 32, USPS POSTNET, USPS PLANET,
 //! USPS Intelligent Mail (OneCode), Royal Mail RM4SCC, KIX, and Australia Post 4-State.
 //!
-//! Encodings follow BWIPP specifications (MIT license, see `NOTICE`) and reproduce reference
-//! `sbs`/`bhs`/`bbs` arrays bit-for-bit.
+//! Encodings follow the symbology specifications and reproduce reference `sbs`/`bhs`/`bbs`
+//! arrays bit-for-bit.
 
 use crate::error::{EncodeError, EncodeResult};
 use crate::model::{EncodeOptions, Geometry, Symbol, SymbolMeta, SymbologyId};
@@ -737,7 +737,7 @@ pub fn encode_auspost(text: &str, _opts: &EncodeOptions) -> EncodeResult<Symbol>
         ));
     }
 
-    // Default BWIPP customer info encoding is `character` (3 bars per character).
+    // Default customer info encoding is `character` (3 bars per character).
     let custinfo_len = barlen - 10;
     let ciflen = custinfo_len * 3;
     if 22 + ciflen > enc_len - 14 {

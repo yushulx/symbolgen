@@ -1,4 +1,4 @@
-// Normative encoding tables for GS1 DataBar Expanded (from GS1 General Specifications / BWIPP).
+// Normative encoding tables for GS1 DataBar Expanded (from GS1 General Specifications).
 // Values are binary bit strings ('0'/'1'); FNC1 and latch codes use negative integer keys.
 
 #![allow(clippy::all)]

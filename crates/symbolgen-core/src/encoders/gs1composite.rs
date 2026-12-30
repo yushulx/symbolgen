@@ -1008,7 +1008,7 @@ pub fn encode_gs1_128_composite(text: &str, opts: &EncodeOptions) -> EncodeResul
     logical.push(lin_row);
     let _ = (ccrpad_len, linrpad_len);
 
-    // bwip-js public `height` option is in millimetres; composite linear row defaults to 12.7 mm (0.5 inch).
+    // The public `height` option is in millimetres; the composite linear row defaults to 12.7 mm (0.5 inch).
     let linheight_in = opts.height.unwrap_or(12.7) / 25.4;
     let linheight = ((linheight_in * 72.0) as i32).max(1) as usize;
     let mut rowheights: Vec<usize> = cc.rows.iter().map(|_| cc.rowmult.max(1)).collect();

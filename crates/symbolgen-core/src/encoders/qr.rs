@@ -665,7 +665,7 @@ pub fn encode_qr_rich(
         });
         mode_name = "gs1".to_string();
     } else {
-        // Support leading ^FNC1 token if present in input (bwip parsefnc convention).
+        // Support leading ^FNC1 token if present in input (parsefnc convention).
         if text.contains("^FNC1") {
             let mut rest = text;
             if let Some(stripped) = rest.strip_prefix("^FNC1") {

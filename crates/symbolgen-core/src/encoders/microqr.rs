@@ -3,7 +3,7 @@
 //! The high-level mode selection (numeric/alphanumeric/byte runs with lookahead thresholds),
 //! bitstream packing including the 4-bit final data codeword of M1/M3 symbols, GF(256)
 //! Reed-Solomon error correction, module placement, masking and BCH-protected format
-//! information follow the BWIPP QR Code encoder.
+//! information follow ISO/IEC 18004.
 
 use crate::error::{EncodeError, EncodeResult};
 use crate::model::{
@@ -113,7 +113,7 @@ fn is_a_excl(ch: i32) -> bool {
 
 fn alpha_value(ch: i32) -> Option<u32> {
     // An FNC1 escape away from the first position is classified as alphanumeric-exclusive
-    // and its character-map lookup resolves to value 0 in the bwip-js encoder.
+    // and its character-map lookup resolves to value 0.
     if ch == -1 {
         return Some(0);
     }

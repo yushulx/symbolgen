@@ -1,10 +1,10 @@
-//! Differential tests comparing extra 1D and postal symbologies against bwip-js `raw()` arrays.
+//! Differential tests comparing extra 1D and postal symbologies against golden `raw()` arrays.
 
 use serde_json::Value;
 use symbolgen_core::{encode_with_options, EncodeOptions, Geometry, SymbologyId};
 
 #[test]
-fn extra_1d_and_postal_match_bwip_golden() {
+fn extra_1d_and_postal_match_golden() {
     let raw = include_str!("fixtures/postal_1d_extra_golden.json");
     let cases: Vec<Value> = serde_json::from_str(raw).expect("valid golden JSON");
 
@@ -136,9 +136,9 @@ fn extra_1d_and_postal_match_bwip_golden() {
     for f in failures.iter().take(12) {
         eprintln!("  FAIL {f}");
     }
-    assert_eq!(sbs_ok, checked, "sbs widths must match bwip");
+    assert_eq!(sbs_ok, checked, "sbs widths must match golden vectors");
     assert_eq!(
         bhs_bbs_ok, checked,
-        "bhs/bbs bar heights/baselines must match bwip"
+        "bhs/bbs bar heights/baselines must match golden vectors"
     );
 }

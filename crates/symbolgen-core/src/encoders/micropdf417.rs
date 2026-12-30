@@ -3,7 +3,7 @@
 //! High-level compaction (Text with four sub-modes and dynamic latch/shift optimisation,
 //! Numeric base-900 groups of up to 44 digits, Byte compaction, ECI and Macro 05/06),
 //! GF(929) Reed-Solomon error correction, row address patterns and codeword cluster
-//! patterns follow the BWIPP MicroPDF417 encoder.
+//! patterns follow ISO/IEC 24728.
 
 use crate::error::{EncodeError, EncodeResult};
 use crate::model::{

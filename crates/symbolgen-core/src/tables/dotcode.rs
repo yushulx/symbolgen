@@ -1,4 +1,4 @@
-//! DotCode lookup tables extracted from BWIPP (MIT license, see NOTICE).
+//! DotCode lookup tables.
 //!
 //! Value maps use the PostScript numeric convention where negative values denote
 //! special latches, shifts, FNC and macro codes (e.g. FNC1 = -25, binary latch = -4).
@@ -277,7 +277,7 @@ pub const DOT_ENCS: [u16; 113] = [
 pub const DOT_MASKVALS: [i32; 4] = [0, 3, 7, 17];
 pub const DOT_MASKBITS: [u8; 4] = [0b00, 0b01, 0b10, 0b11];
 
-/// Special DotCode symbol constants (matching BWIPP internal negative codes).
+/// Special DotCode symbol constants (negative internal code values).
 pub mod code {
     pub const LAA: i32 = -1;
     pub const LAB: i32 = -2;

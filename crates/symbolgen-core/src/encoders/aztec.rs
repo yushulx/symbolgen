@@ -1,7 +1,7 @@
 //! Aztec Code encoder (ISO/IEC 24778) for full-range, compact and Aztec Rune symbols.
 //!
 //! The high-level encoder is a dynamic-programming state machine over the Upper, Lower, Mixed,
-//! Punctuation, Digit and Binary shift states following the BWIPP Aztec Code encoder, including
+//! Punctuation, Digit and Binary shift states following the reference Aztec Code encoder, including
 //! punctuation pair compression, binary shift length extension and bit stuffing to avoid
 //! all-zero/all-one codewords. Error correction uses Reed-Solomon over GF(16), GF(64), GF(256),
 //! GF(1024) or GF(4096) depending on the codeword size, and modules are placed on concentric

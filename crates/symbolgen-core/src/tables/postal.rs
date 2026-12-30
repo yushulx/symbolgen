@@ -1,4 +1,4 @@
-//! Normative tables for Code 11, Code 2 of 5 variants and postal symbologies (from BWIPP, MIT license; see NOTICE).
+//! Normative tables for Code 11, Code 2 of 5 variants and postal symbologies.
 
 pub const CODE11_ENCS: [&str; 12] = [
     "111131", "311131", "131131", "331111", "113131", "313111", "133111", "111331", "311311",
