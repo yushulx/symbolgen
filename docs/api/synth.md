@@ -1,4 +1,4 @@
-# Synthetic datasets and scene synthesis (0.2.0)
+# Synthetic datasets and scene synthesis (0.2.1)
 
 `symbolgen-synth` turns encoded symbols and background artwork into reproducible test images
 that carry computed ground truth. It is pure Rust, compiles for the same six platforms as the
