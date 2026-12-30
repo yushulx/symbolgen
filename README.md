@@ -1,0 +1,197 @@
+![SymbolGen — pure-Rust generator for barcodes, 2D codes, MRZ and machine-readable mark](docs/banner.svg)
+
+# SymbolGen
+
+SymbolGen is a pure-Rust, cross-platform generator for machine-readable marks and structured
+payloads. It encodes barcodes (1D, stacked and 2D), builds and validates structured payloads
+(GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard), and renders symbols to RGBA, PNG, SVG and
+raw module matrices.
+
+The workspace builds for Windows, Linux, macOS, Android, iOS and WebAssembly
+(`wasm32-unknown-unknown`) from the same code base with no C toolchain dependencies.
+
+## Downloads and documentation
+
+Prebuilt SDK archives are published on [GitHub Releases](https://github.com/yushulx/symbolgen/releases)
+for every `vX.Y.Z` tag. The links below always resolve to the newest release:
+
+| Platform | SDK archive | Developer guide |
+| --- | --- | --- |
+| Windows x64 | [symbolgen-windows-x64.zip](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-windows-x64.zip) | [docs/platforms/windows.md](docs/platforms/windows.md) |
+| Linux x86_64 | [symbolgen-linux-x64.tar.gz](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-linux-x64.tar.gz) | [docs/platforms/linux.md](docs/platforms/linux.md) |
+| macOS arm64 | [symbolgen-macos-arm64.tar.gz](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-macos-arm64.tar.gz) | [docs/platforms/macos.md](docs/platforms/macos.md) |
+| Android | [symbolgen-android.tar.gz](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-android.tar.gz) | [docs/platforms/android.md](docs/platforms/android.md) |
+| iOS | [symbolgen-ios.tar.gz](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-ios.tar.gz) | [docs/platforms/ios.md](docs/platforms/ios.md) |
+| Web / WASM | [symbolgen-web.tar.gz](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-web.tar.gz) | [docs/platforms/web.md](docs/platforms/web.md) |
+| Checksums | [SHA256SUMS.txt](https://github.com/yushulx/symbolgen/releases/latest/download/SHA256SUMS.txt) | [Verification](docs/README.md#sdk-downloads) |
+
+Documentation: [docs/README.md](docs/README.md) ·
+[C ABI](docs/api/c-abi.md) · [Rust API](docs/api/rust.md) · [CLI](docs/api/cli.md) ·
+[Payload profiles](docs/api/payload-profiles.md) · [Architecture](docs/ARCHITECTURE.md).
+
+## Workspace layout
+
+| Crate | Purpose |
+| --- | --- |
+| `symbolgen-core` | Symbology encoders and the structure-annotated `Symbol` IR |
+| `symbolgen-render` | RGBA/PNG/SVG renderers, built-in bitmap HRI font, rotation and colours |
+| `symbolgen-payload` | Structured payload profiles: GS1, AAMVA, BCBP, EMV MPM, VIN, MRZ, Tax Stamp, vCard |
+| `symbolgen` | Facade tying core, render and payload together plus flat JSON dispatch |
+| `symbolgen-ffi` | Stable C ABI (`symbolgen.h`), cdylib/staticlib for native and mobile apps |
+| `symbolgen-wasm` | `wasm-bindgen` bindings (`=0.2.130`) and the browser adapters in `sdks/web` |
+| `symbolgen-cli` | Command line tool (`encode`, `payload`, `symbologies`, `profiles`) |
+
+## Supported symbologies
+
+**Retail / logistics 1D**: EAN-13, EAN-8, UPC-A, UPC-E, Code 128 (auto A/B/C), Code 39,
+Code 93, Codabar, Interleaved 2 of 5, ITF-14, MSI, Pharmacode, Code 11, Industrial 2 of 5,
+Matrix 2 of 5, Code 32, GS1-128, GS1-128 Composite (CC-A, CC-B, CC-C).
+
+**Document scanning**: TWAIN / Kodak PATCH Code (Patch 1, 2, 3, 4, 6 and T).
+
+**Stacked / matrix 2D**: QR Code, Micro QR Code (M1-M4), GS1 QR Code, GS1 Digital Link QR,
+Data Matrix ECC200 (square and rectangular/DMRE), GS1 Data Matrix, GS1 Digital Link Data Matrix,
+PDF417, MicroPDF417, Aztec Code (full, compact, rune), MaxiCode, DotCode, GS1 DotCode.
+
+**Postal 4-state / customer codes**: Royal Mail RM4SCC, KIX, USPS POSTNET, PLANET, Intelligent
+Mail (OneCode), Australia Post 4-State.
+
+All matrix encoders implement Reed-Solomon error correction, placement and masking in Rust and are
+verified against golden module matrices.
+
+## Live demos
+
+These interactive demos on [Dynamsoft CodePool](https://www.dynamsoft.com/codepool/) run SymbolGen
+locally in the browser (WebAssembly) to generate every barcode, QR code and payload:
+
+| Demo | What it shows |
+| --- | --- |
+| [Barcode & QR Code Generator](https://www.dynamsoft.com/codepool/demos/barcode-qrcode-generator/) | 13 symbologies, multi-symbol grids, random payloads and stress-test datasets |
+| [GS1 Barcode Generator](https://www.dynamsoft.com/codepool/demos/gs1-barcode-generator/) | GS1 DataBar, GS1-128, GS1 DataMatrix/QR, AI validation and Digital Link |
+| [Driver License Generator](https://www.dynamsoft.com/codepool/demos/driver-license-generator/) | AAMVA v8/v9/v10 PDF417 cards across 71 jurisdictions |
+| [Boarding Pass Generator](https://www.dynamsoft.com/codepool/demos/boarding-pass-generator/) | IATA BCBP barcodes on PDF417, Aztec, QR and Data Matrix |
+| [EMV QR Code Generator](https://www.dynamsoft.com/codepool/demos/emv-qr-generator/) | EMVCo MPM payment payloads with CRC-16 |
+| [VIN Barcode Generator](https://www.dynamsoft.com/codepool/demos/vin-barcode-generator/) | VIN validation and Code 39 / Code 128 / QR / Data Matrix labels |
+| [Tax Stamp Generator](https://www.dynamsoft.com/codepool/demos/tax-stamp-generator/) | TS1, GS1, GS1 Digital Link and EU 2018/574 tax-stamp profiles |
+| [vCard QR Code](https://www.dynamsoft.com/codepool/demos/vcard-qr-code/) | vCard contact QR codes with byte-capacity meter |
+| [GS1 2D POS Test Lab](https://www.dynamsoft.com/codepool/demos/gs1-2d-pos-test-lab/) | EAN-13 and GS1 Digital Link QR on packaging labels |
+| [Barcode Physics Lab](https://www.dynamsoft.com/codepool/demos/barcode-physics-lab/) | Three.js and Rapier scenes textured with live-generated labels |
+| [Warehouse Drone Barcode Simulator](https://www.dynamsoft.com/codepool/demos/warehouse-drone-barcode-simulator/) | Shelf labels rendered onto simulated drone camera views |
+| [Barcode Repair Studio](https://www.dynamsoft.com/codepool/demos/barcode-repair-studio/) | Module-level damage experiments on exact symbol matrices |
+| [ADF Mailroom Sorting Simulator](https://www.dynamsoft.com/codepool/demos/adf-mailroom-sorting-simulator/) | Mailroom pages with barcodes for scanner sorting workflows |
+| [Freight Dock Waybill Simulator](https://www.dynamsoft.com/codepool/demos/freight-dock-waybill-simulator/) | GS1-128 bills of lading and patch separator sheets |
+| [Clinical Intake Scanner 3D](https://www.dynamsoft.com/codepool/demos/clinical-intake-scanner-3d/) | Intake forms, wristbands and specimen labels |
+| [Bank Teller KYC Workbench](https://www.dynamsoft.com/codepool/demos/bank-teller-kyc-workbench/) | ID cards, checks and account documents for KYC scanning |
+
+## Encoding
+
+```rust
+use symbolgen::{encode_with_options, render_png, EncodeOptions, SymbologyId};
+
+let symbol = encode_with_options(
+    SymbologyId::QrCode,
+    "HELLO",
+    &EncodeOptions { ec_level: Some("H".into()), ..Default::default() },
+)?;
+let png = render_png(&symbol, &Default::default())?;
+```
+
+Flat JSON requests are accepted by the facade, CLI, C ABI and WASM layers. A request carries
+`symbology`, `text` and camelCase option names such as `scale`, `height`, `ecLevel`,
+`paddingwidth` and `backgroundcolor`:
+
+```json
+{ "symbology": "qrcode", "text": "HELLO", "scale": 8, "paddingwidth": 4 }
+```
+
+## WebAssembly and JavaScript API
+
+`crates/symbolgen-wasm` exports `encode_json`, `render_png`, `render_svg`, `render_rgba`,
+`module_matrix` and the payload functions (`payload_validate`, `payload_build`, `payload_parse`,
+`payload_apply_fix`, `payload_expected`, `payload_profiles`).
+
+The JavaScript API recommended for new code is the native ESM wrapper in `sdks/web/`:
+
+```js
+import { SymbolGen } from './vendor/symbolgen/symbolgen.mjs';
+
+const sg = await SymbolGen.init({ wasmUrl: './vendor/symbolgen/symbolgen_bg.wasm' });
+const png = sg.toPng({ symbology: 'qrcode', text: 'HELLO', scale: 8 }); // Uint8Array
+const svg = sg.toSvg({ symbology: 'gs1-128', text: '(01)09501101530003(10)L0001', includetext: true });
+```
+
+`sdks/web/` contains:
+
+- `symbolgen.mjs`: **recommended** high-level ESM API (`SymbolGen.init()`, `sg.encode(...)`,
+  `sg.toPng(...)`, `sg.toSvg(...)`, `sg.toRgba(...)`, `sg.matrix(...)`, payload helpers).
+- `symbolgen.js` + `symbolgen_bg.wasm` (+ `.d.ts` files): `wasm-bindgen --target web` ES module build
+  with the low-level exports.
+- `symbolgen-global.js` + `symbolgen_glue.js`: classic-script API exposing the synchronous global
+  `SymbolGen` object for pages without a module loader.
+
+See [docs/platforms/web.md](docs/platforms/web.md) for the full API, hosting and CSP notes.
+
+Build and regenerate the browser bundle:
+
+```bash
+cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --release
+wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen \
+  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+wasm-bindgen --target no-modules --out-dir /tmp/nm --out-name symbolgen \
+  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+cp /tmp/nm/symbolgen.js sdks/web/symbolgen_glue.js
+```
+
+The `--target web` and `--target no-modules` bindings must use the same `--out-name` so their
+import module name (`./symbolgen_bg.js`) matches the shared `symbolgen_bg.wasm` binary.
+
+## Structured payloads
+
+`symbolgen-payload` exposes a uniform contract for every profile:
+
+- `build_payload(profile, fields)` -> canonical payload string.
+- `validate_payload(profile, fields)` -> `{ ok, issues, normalizedFields, canonicalPayload }` where
+  issues carry machine-readable codes and optional `fix` descriptors.
+- `parse_payload(profile, raw)` -> structured fields plus checksum verdicts (`auto` sniffing supported).
+- `apply_fix(fields, fix)` -> updated fields.
+- `expected_fields(profile, fields)` -> independent ground truth for scanner test tables.
+
+Profiles: `gs1` (element strings, AI validation, check digits, Digital Link conversion), `aamva`
+(v8/v9/v10, 71 jurisdictions), `bcbp` (IATA BCBP encode/decode plus ECDSA P-256 signing and
+verification), `emv` (EMVCo MPM TLV + CRC-16/CCITT-FALSE), `vin` (ISO 3779 / FMVSS 115 check digit
+and analysis), `mrz` (TD1/TD2/TD3/MRVA/MRVB with check digits, composite digits, transliteration
+and error injection), `taxstamp` (TS1, GS1, GS1 Digital Link, EU unit/aggregated, raw), and `vcard`
+(2.1/3.0/4.0 with escaping, folding and parsing).
+
+## CLI
+
+```bash
+cargo run -p symbolgen-cli -- encode -s qrcode -t HELLO -f svg
+cargo run -p symbolgen-cli -- encode -s code128 -t ABC123 --options '{"height":12}' -f png -o out.png
+cargo run -p symbolgen-cli -- payload build -p vin --fields '{"wmi":"1HG","vds":"CM826","year":"2003","plant":"A","serial":"004352"}'
+cargo run -p symbolgen-cli -- payload validate -p gs1 --fields '{"gtin":"09506000134352","lot":"L2601A"}'
+```
+
+## C ABI
+
+`symbolgen-ffi` builds `symbolgen.dll` / `libsymbolgen.so` / `libsymbolgen.dylib` and a static
+library. `crates/symbolgen-ffi/include/symbolgen.h` is generated by `build.rs` via cbindgen and
+declares the JSON-in/C-string-out API, `SymbolGenBuffer`/`SymbolGenRgba` binary outputs and the
+matching free functions. Every entry point catches panics and reports errors through
+`symbolgen_last_error()`.
+
+## Testing
+
+```bash
+cargo test --workspace
+```
+
+Golden fixtures compare encoders pixel-for-pixel against reference module matrices for Data Matrix,
+Data Matrix rectangular, Aztec, Micro QR, MicroPDF417, GS1-128 Composite, DotCode, MaxiCode,
+DataBar and extra 1D symbologies. Payload profiles have unit and round-trip tests.
+
+## Licence and acknowledgements
+
+SymbolGen is dual-licensed under MIT OR Apache-2.0. Encoder behaviour and tables were developed
+with reference to the MIT-licensed Barcode Writer in Pure PostScript / bwip-js project; see
+`NOTICE` and `LICENSES/BWIPP-MIT.txt`.

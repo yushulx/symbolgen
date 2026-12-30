@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - run: cargo deny check
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo test --workspace --all-targets
+      - run: cargo check --workspace --target wasm32-unknown-unknown
+
+  cross-check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-unknown-linux-gnu
+          - aarch64-linux-android
+          - aarch64-apple-darwin
+          - aarch64-apple-ios
+          - wasm32-unknown-unknown
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo check --workspace --target ${{ matrix.target }}
+      - if: matrix.target == 'aarch64-linux-android'
+        run: cargo check -p symbolgen-ffi --features jni-bridge --target ${{ matrix.target }}
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - run: cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --release
+      - run: >-
+          wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen
+          target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+      - run: |
+          wasm-bindgen --target no-modules --out-dir /tmp/symbolgen-nm --out-name symbolgen \
+            target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+          cp /tmp/symbolgen-nm/symbolgen.js sdks/web/symbolgen_glue.js
+      - run: node tools/wasm_smoke.mjs
+      - run: python tools/wasm_size_check.py
+      - run: >-
+          python tools/package_release.py build
+          --kind web
+          --asset symbolgen-web.tar.gz
+          --dest dist
+      - run: python tools/package_release.py checksums --dest dist

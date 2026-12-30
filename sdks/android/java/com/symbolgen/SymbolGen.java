@@ -1,0 +1,143 @@
+package com.symbolgen;
+
+/**
+ * SymbolGen Android SDK wrapper around the bundled JNI library (libsymbolgen.so).
+ *
+ * <p>Copy this file into {@code app/src/main/java/com/symbolgen/SymbolGen.java}, place the
+ * {@code jniLibs} folder next to it ({@code app/src/main/jniLibs/...}), and call the static helpers
+ * from a background thread. Every method returns UTF-8 text or binary data produced by the local
+ * SymbolGen engine; errors raise {@link IllegalStateException} with the native error message.</p>
+ *
+ * <pre>{@code
+ * String svg = SymbolGen.renderSvg("{\"symbology\":\"qrcode\",\"text\":\"HELLO\",\"scale\":8}");
+ * byte[] png = SymbolGen.renderPng("{\"symbology\":\"qrcode\",\"text\":\"HELLO\",\"scale\":8}");
+ * }</pre>
+ *
+ * <p>The class loads {@code libsymbolgen.so} from the APK's {@code jniLibs}. The library is built
+ * with the {@code jni-bridge} Cargo feature, so it exports both the JNI entry points below and the
+ * plain C ABI declared in {@code include/symbolgen.h}.</p>
+ */
+public final class SymbolGen {
+    static {
+        System.loadLibrary("symbolgen");
+    }
+
+    private SymbolGen() {
+    }
+
+    /** Returns the native library version string. */
+    public static native String nativeVersion();
+
+    /** Returns the last error message recorded on the calling thread (empty string when none). */
+    public static native String nativeLastError();
+
+    /** Returns the supported {@code symbology} list as a JSON array. */
+    public static native String nativeListSymbologies();
+
+    /** Encodes a flat JSON request and returns the structure-annotated Symbol as JSON. */
+    public static native String nativeEncodeJson(String requestJson);
+
+    /** Encodes and renders a flat JSON request to an SVG document string. */
+    public static native String nativeRenderSvg(String requestJson);
+
+    /** Encodes and renders a flat JSON request to PNG bytes. */
+    public static native byte[] nativeRenderPng(String requestJson);
+
+    /** Encodes a flat JSON request and returns its core module matrix as JSON ({width,height,modules}). */
+    public static native String nativeModuleMatrixJson(String requestJson);
+
+    /** Lists payload profiles as JSON. */
+    public static native String nativePayloadProfiles();
+
+    /** Validates payload fields and returns the ValidationResult JSON. */
+    public static native String nativePayloadValidate(String profile, String fieldsJson);
+
+    /** Builds the canonical payload string for a profile and fields object. */
+    public static native String nativePayloadBuild(String profile, String fieldsJson);
+
+    /** Parses raw payload text (or profile {@code "auto"}) and returns the ParseResult JSON. */
+    public static native String nativePayloadParse(String profile, String rawText);
+
+    /** Applies a structured fix descriptor to a fields object and returns the updated fields JSON. */
+    public static native String nativePayloadApplyFix(String fieldsJson, String fixJson);
+
+    /** Returns the ground-truth expected fields for a profile as JSON. */
+    public static native String nativePayloadExpected(String profile, String fieldsJson);
+
+    /** Library version string. */
+    public static String version() {
+        return check(nativeVersion());
+    }
+
+    /** Returns the last native error message (never {@code null}). */
+    public static String lastError() {
+        String message = nativeLastError();
+        return message == null ? "" : message;
+    }
+
+    /** Supported {@code symbology} identifiers as a JSON array string. */
+    public static String listSymbologies() {
+        return check(nativeListSymbologies());
+    }
+
+    /** Structure-annotated Symbol JSON for a flat request. */
+    public static String encodeJson(String requestJson) {
+        return check(nativeEncodeJson(requestJson));
+    }
+
+    /** SVG document string for a flat request. */
+    public static String renderSvg(String requestJson) {
+        return check(nativeRenderSvg(requestJson));
+    }
+
+    /** PNG bytes for a flat request. */
+    public static byte[] renderPng(String requestJson) {
+        byte[] data = nativeRenderPng(requestJson);
+        if (data == null) {
+            throw new IllegalStateException(lastError());
+        }
+        return data;
+    }
+
+    /** Core module matrix as JSON ({width,height,modules}). */
+    public static String moduleMatrixJson(String requestJson) {
+        return check(nativeModuleMatrixJson(requestJson));
+    }
+
+    /** Payload profile descriptions as JSON. */
+    public static String payloadProfiles() {
+        return check(nativePayloadProfiles());
+    }
+
+    /** ValidationResult JSON for payload fields. */
+    public static String payloadValidate(String profile, String fieldsJson) {
+        return check(nativePayloadValidate(profile, fieldsJson));
+    }
+
+    /** Canonical payload text for profile fields. */
+    public static String payloadBuild(String profile, String fieldsJson) {
+        return check(nativePayloadBuild(profile, fieldsJson));
+    }
+
+    /** ParseResult JSON for raw payload text. */
+    public static String payloadParse(String profile, String rawText) {
+        return check(nativePayloadParse(profile, rawText));
+    }
+
+    /** Updated fields JSON after applying a fix descriptor. */
+    public static String payloadApplyFix(String fieldsJson, String fixJson) {
+        return check(nativePayloadApplyFix(fieldsJson, fixJson));
+    }
+
+    /** Ground-truth expected fields JSON. */
+    public static String payloadExpected(String profile, String fieldsJson) {
+        return check(nativePayloadExpected(profile, fieldsJson));
+    }
+
+    private static String check(String value) {
+        if (value == null) {
+            throw new IllegalStateException(lastError());
+        }
+        return value;
+    }
+}

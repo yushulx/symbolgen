@@ -1,0 +1,58 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/symbolgen-core",
+    "crates/symbolgen-render",
+    "crates/symbolgen-payload",
+    "crates/symbolgen",
+    "crates/symbolgen-ffi",
+    "crates/symbolgen-wasm",
+    "crates/symbolgen-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["SymbolGen Contributors"]
+repository = "https://github.com/yushulx/symbolgen"
+
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+too_many_arguments = "allow"
+manual_div_ceil = "allow"
+manual_checked_ops = "allow"
+type_complexity = "allow"
+if_same_then_else = "allow"
+manual_clamp = "allow"
+manual_strip = "allow"
+same_item_push = "allow"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+p256 = { version = "0.14", features = ["ecdsa", "std"] }
+sha2 = "0.10"
+base64 = "0.22"
+png = "0.18"
+cbindgen = "0.27"
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+clap = { version = "4", features = ["derive"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# Dedicated profile for WebAssembly builds: size-optimised and single-threaded.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

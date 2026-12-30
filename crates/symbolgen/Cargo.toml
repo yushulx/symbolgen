@@ -1,0 +1,20 @@
+[package]
+name = "symbolgen"
+description = "Pure-Rust cross-platform generator for barcodes, MRZ and machine-readable marks (SymbolGen facade)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+symbolgen-core = { path = "../symbolgen-core" }
+symbolgen-render = { path = "../symbolgen-render" }
+symbolgen-payload = { path = "../symbolgen-payload" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

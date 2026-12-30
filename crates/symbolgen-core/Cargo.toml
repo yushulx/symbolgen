@@ -1,0 +1,17 @@
+[package]
+name = "symbolgen-core"
+description = "Core symbology encoders and structure-annotated symbol model for SymbolGen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

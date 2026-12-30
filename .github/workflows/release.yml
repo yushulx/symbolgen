@@ -1,0 +1,142 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  native:
+    name: FFI ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            kind: windows
+            asset: symbolgen-windows-x64.zip
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            kind: linux
+            asset: symbolgen-linux-x64.tar.gz
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            kind: macos
+            asset: symbolgen-macos-arm64.tar.gz
+          - os: macos-latest
+            target: aarch64-apple-ios
+            kind: ios
+            asset: symbolgen-ios.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build -p symbolgen-ffi --release --target ${{ matrix.target }}
+      - run: >-
+          python tools/package_release.py build
+          --kind ${{ matrix.kind }}
+          --target ${{ matrix.target }}
+          --profile release
+          --asset ${{ matrix.asset }}
+          --dest dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+
+  android:
+    name: FFI android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - run: cargo install cargo-ndk --locked
+      - name: Configure Android NDK
+        run: echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" >> "$GITHUB_ENV"
+      - run: >-
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o jniLibs
+          build --release -p symbolgen-ffi --features jni-bridge
+      - run: >-
+          python tools/package_release.py build
+          --kind android
+          --jni-dir jniLibs
+          --asset symbolgen-android.tar.gz
+          --dest dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbolgen-android.tar.gz
+          path: dist/symbolgen-android.tar.gz
+          if-no-files-found: error
+
+  wasm:
+    name: WebAssembly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - run: cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --release
+      - run: >-
+          wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen
+          target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+      - run: |
+          wasm-bindgen --target no-modules --out-dir /tmp/symbolgen-nm --out-name symbolgen \
+            target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+          cp /tmp/symbolgen-nm/symbolgen.js sdks/web/symbolgen_glue.js
+      - run: >-
+          python tools/package_release.py build
+          --kind web
+          --asset symbolgen-web.tar.gz
+          --dest dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbolgen-web.tar.gz
+          path: dist/symbolgen-web.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: GitHub release
+    needs: [native, android, wasm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/package_release.py checksums --dest dist
+      - run: ls -l dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

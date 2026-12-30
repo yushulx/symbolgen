@@ -1,0 +1,30 @@
+[package]
+name = "symbolgen-ffi"
+description = "Stable C ABI for SymbolGen (DLL / dylib / .so / XCFramework)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+name = "symbolgen"
+crate-type = ["cdylib", "staticlib", "rlib"]
+doctest = false
+
+[features]
+default = []
+jni-bridge = ["dep:jni"]
+
+[dependencies]
+symbolgen = { path = "../symbolgen" }
+serde.workspace = true
+serde_json.workspace = true
+jni = { version = "0.21", optional = true }
+
+[build-dependencies]
+cbindgen.workspace = true
+
+[lints]
+workspace = true

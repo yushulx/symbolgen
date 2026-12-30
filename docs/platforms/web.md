@@ -1,0 +1,208 @@
+# Web / WebAssembly guide
+
+## Download
+
+[`symbolgen-web.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-web.tar.gz)
+(wasm32, built with `wasm-bindgen 0.2.130`).
+
+```bash
+curl -LO https://github.com/yushulx/symbolgen/releases/latest/download/SHA256SUMS.txt
+curl -LO https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-web.tar.gz
+sha256sum -c SHA256SUMS.txt --ignore-missing
+mkdir -p vendor/symbolgen && tar -xzf symbolgen-web.tar.gz -C vendor/symbolgen
+```
+
+Archive layout:
+
+| File | Purpose |
+| --- | --- |
+| `symbolgen.mjs` | **Recommended** high-level ESM API (`SymbolGen` class, promise-based init). |
+| `symbolgen.js` | `wasm-bindgen --target web` ES module glue (default export `init`, named exports below). |
+| `symbolgen_bg.wasm` | WebAssembly binary, about 1.2 MB raw / 453 KB gzip. |
+| `symbolgen.d.ts`, `symbolgen_bg.wasm.d.ts` | TypeScript declarations. |
+| `symbolgen-global.js` | Classic-script API exposing the synchronous global `SymbolGen` object. |
+| `symbolgen_glue.js` | `wasm-bindgen --target no-modules` glue loaded by `symbolgen-global.js`. |
+
+The engine is single-threaded; no `SharedArrayBuffer`, COOP or COEP headers are required. For
+parallel batch generation run several independent instances in Web Workers.
+
+## JavaScript API
+
+### High-level ESM wrapper (`symbolgen.mjs`, recommended)
+
+Works directly with `<script type="module">` and without a bundler:
+
+```html
+<script type="module">
+  import { SymbolGen } from './vendor/symbolgen/symbolgen.mjs';
+
+  const sg = await SymbolGen.init({ wasmUrl: './vendor/symbolgen/symbolgen_bg.wasm' });
+
+  // One-shot helpers accept a flat request: symbology, text, encode + render options.
+  const request = { symbology: 'qrcode', text: 'HELLO', scale: 8, ecLevel: 'H' };
+  const png = sg.toPng(request);        // Uint8Array (PNG)
+  const svg = sg.toSvg(request);        // string
+  const rgba = sg.toRgba(request);      // { width, height, data: Uint8Array } (RGBA8)
+
+  const blob = new Blob([png], { type: 'image/png' });
+  document.querySelector('#out').src = URL.createObjectURL(blob);
+
+  // Handle form: encode once logically, render or inspect multiple times.
+  const symbol = sg.encode({ symbology: 'pdf417', text: 'HELLO', columns: 4 });
+  const structure = symbol.structure();                 // Symbol JSON object
+  const matrix = symbol.matrix();                       // { width, height, modules: Uint8Array }
+  const preview = symbol.toSvg({ scale: 4, includetext: true });
+  console.log(structure.meta, matrix.width, matrix.height, preview.length);
+  symbol.free();                                        // invalidates the handle
+
+  // Payload profiles.
+  const report = sg.validatePayload('gs1', { gtin: '0950600013435', lot: 'L2601A' });
+  const hri = sg.buildPayload('gs1', { gtin: '0950600013435', lot: 'L2601A' });
+  const parsed = sg.parsePayload('auto', hri);
+  console.log(sg.version, sg.listSymbologies().length, report.ok, parsed);
+</script>
+```
+
+`SymbolGen` methods:
+
+| Method | Returns | Notes |
+| --- | --- | --- |
+| `SymbolGen.init({ wasmUrl? })` | `Promise<SymbolGen>` | `wasmUrl` defaults to `new URL('symbolgen_bg.wasm', import.meta.url)`. |
+| `version` (property) | string | Library version. |
+| `listSymbologies()` | string array | The 49 supported symbology names. |
+| `encode(request)` | `SymbolGenSymbol` | `request` carries `symbology`, `text` and options. |
+| `toPng(request)`, `toSvg(request)`, `toRgba(request)`, `matrix(request)` | `Uint8Array`, string, `{width,height,data}`, `{width,height,modules}` | One-shot encode and render. |
+| `payloadProfiles()` | array | Profile metadata. |
+| `payloadBuild(profile, fields)` | string | Canonical payload. |
+| `validatePayload(profile, fields)` | object | ValidationResult. |
+| `parsePayload(profile, rawText)` | object | ParseResult (`profile` may be `"auto"`). |
+| `applyFix(fields, fix)` | object | Updated fields. |
+
+`SymbolGenSymbol` methods: `structure()`, `renderRgba(renderOptions)`, `toPng(renderOptions)`,
+`toSvg(renderOptions)`, `matrix(renderOptions)`, `free()`. Render options are merged over the
+original request. `free()` marks the handle unusable so use-after-free fails fast.
+
+`matrix(request)` returns `{ width, height, modules }` where `modules` is a row-major `Uint8Array`
+of `0`/`1` values for the core symbol without quiet zone. Linear symbols produce a single-row
+matrix; PDF417 and all 2D symbols return their module grid.
+
+Errors are thrown as standard `Error` objects whose message comes from the native engine.
+
+### Low-level wasm-bindgen exports (`symbolgen.js`)
+
+If you prefer the raw wasm-bindgen surface (typed in `symbolgen.d.ts`):
+
+```js
+import init, {
+  version, list_symbologies, encode_json, render_png, render_svg, render_rgba,
+  module_matrix, payload_validate
+} from './symbolgen.js';
+
+await init({ module_or_path: './symbolgen_bg.wasm' });
+const svg = render_svg(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scale: 8 }));
+```
+
+| Export | Input | Output |
+| --- | --- | --- |
+| `version()` | — | version string |
+| `list_symbologies()` | — | JSON array string |
+| `encode_json(request_json)` | JSON string | Symbol JSON string |
+| `render_png(request_json)` | JSON string | `Uint8Array` |
+| `render_svg(request_json)` | JSON string | string |
+| `render_rgba(request_json)` | JSON string | `{ width, height, data: Uint8Array }` |
+| `module_matrix(request_json)` | JSON string | `ModuleMatrix` (`width`, `height`, `modules`, `free()`) |
+| `payload_build(profile, fields_json)` | strings | string |
+| `payload_validate(profile, fields_json)` | strings | JSON string |
+| `payload_parse(profile, raw)` | strings | JSON string |
+| `payload_apply_fix(fields_json, fix_json)` | strings | JSON string |
+| `payload_expected(profile, fields_json)` | strings | JSON string |
+| `payload_profiles()` | — | JSON string |
+
+### Classic-script global API (`symbolgen-global.js`)
+
+For pages without a module loader, `symbolgen-global.js` exposes a synchronous global `SymbolGen`
+object. It loads `symbolgen_glue.js` and `symbolgen_bg.wasm` synchronously from the same directory
+as the script; query string parameters such as `?v=0.1.0` are forwarded to both requests.
+
+```html
+<script src="./vendor/symbolgen/symbolgen-global.js?v=0.1.0"></script>
+<script>
+  SymbolGen.toCanvas('barcode', {
+    symbology: 'gs1-128',
+    text: '(01)09501101530003(10)L0001',
+    scale: 3,
+    height: 12,
+    includetext: true,
+    textxalign: 'center',
+    backgroundcolor: 'FFFFFF'
+  });
+
+  const svg = SymbolGen.toSvg({ symbology: 'qrcode', text: 'HELLO', scale: 8 });
+  const matrix = SymbolGen.matrix({ symbology: 'datamatrix', text: 'HELLO' });
+  // matrix: { width, height, modules: Uint8Array }
+</script>
+```
+
+| Method | Behaviour |
+| --- | --- |
+| `toCanvas(canvasOrId, request)` | Synchronous. Draws into the canvas element (or element id) and returns the canvas. `(request, canvas)` argument order is also accepted. |
+| `toSvg(request)` | Synchronous. Returns an SVG XML string. |
+| `toPng(request)` | Synchronous. Returns PNG bytes as a `Uint8Array`. |
+| `toRgba(request)` | Synchronous. Returns `{ width, height, data: Uint8Array }` (RGBA8). |
+| `structure(request)` | Synchronous. Returns the structure-annotated `Symbol` object. |
+| `matrix(request)` | Synchronous. Returns `{ width, height, modules: Uint8Array }`. |
+| `listSymbologies()` | Array of the 49 supported symbology names. |
+| `version` (property) | Library version string. |
+| `payloadProfiles()`, `validatePayload(profile, fields)`, `buildPayload(profile, fields)`, `parsePayload(profile, raw)`, `applyFix(fields, fix)`, `expectedFields(profile, fields)` | Payload profile helpers matching the ESM wrapper. |
+
+Requests use the same flat object as every other SymbolGen binding: `symbology`, `text` and
+option keys (`scale`, `height`, `ecLevel`, `includetext`, `paddingwidth`, `backgroundcolor`, ...).
+See the [C ABI reference](../api/c-abi.md#request-json) for the full option list.
+
+## Hosting requirements
+
+- **Serve over HTTP(S)**; `file://` pages cannot load the glue and WASM through XHR/fetch.
+- **MIME type**: serve `.wasm` as `application/wasm`. IIS, nginx, Apache, GitHub Pages and most
+  static hosts already do. If the file is returned as `text/plain` or HTML, wasm compilation fails;
+  check the Network panel for `symbolgen_bg.wasm`.
+- **Caching**: use a version query (`symbolgen-global.js?v=0.1.0`, `symbolgen.mjs?v=0.1.0`) or
+  immutable hashed filenames and update it when you replace the files. The ESM wrapper can pass
+  `wasmUrl` with your own version.
+- **No COOP/COEP or threads**: the binary is single-threaded. Multi-threaded batch work is done
+  with multiple Web Workers, each loading its own instance.
+
+### Content Security Policy
+
+- **ESM path** (`symbolgen.mjs` / `symbolgen.js`): uses `fetch` and `WebAssembly.instantiateStreaming`;
+  under a strict CSP allow `script-src 'self'` and `'wasm-unsafe-eval'` (required by current Chrome
+  for WebAssembly). No `'unsafe-eval'` is needed.
+- **Classic global path** (`symbolgen-global.js`): evaluates the no-modules glue with indirect
+  `eval`, so pages with a strict CSP must allow `'unsafe-eval'`. Extension pages such as Chrome
+  Manifest V3, which forbid `'unsafe-eval'`, should use the ESM path instead.
+
+## Build from source
+
+```bash
+cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --release
+
+wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen \
+  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+
+wasm-bindgen --target no-modules --out-dir /tmp/nm --out-name symbolgen \
+  target/wasm32-unknown-unknown/release/symbolgen_wasm.wasm
+cp /tmp/nm/symbolgen.js sdks/web/symbolgen_glue.js
+```
+
+Both `wasm-bindgen` invocations must use the same `--out-name` so the glue's import module name
+(`./symbolgen_bg.js`) matches the shared `symbolgen_bg.wasm` binary. The release workflow runs
+these commands and packages the result as `symbolgen-web.tar.gz`.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `failed to load ...symbolgen_bg.wasm (HTTP 404)` | Keep `symbolgen-global.js`, `symbolgen_glue.js` and `symbolgen_bg.wasm` in the same directory; ESM pages resolve `symbolgen_bg.wasm` relative to `symbolgen.js` or via `wasmUrl`. |
+| `WebAssembly: expected magic word` or compile error | The `.wasm` response is not a valid WASM file (often an HTML 404 or wrong MIME). Serve it as `application/wasm`. |
+| `Refused to evaluate a string as JavaScript because 'unsafe-eval' is not allowed` | Use the ESM path (`symbolgen.mjs`), or allow `'unsafe-eval'` for the classic global script. |
+| `SharedArrayBuffer`/COOP errors | Not caused by SymbolGen; the engine never uses threads or shared memory. Check other scripts on the page. |
+| Slow first render in classic mode | Compiling ~1.2 MB of WASM blocks the main thread once per page; reuse the loaded page state and use Workers for batch workloads. |

@@ -1,0 +1,19 @@
+[package]
+name = "symbolgen-render"
+description = "Bitmap, SVG and PNG renderers for SymbolGen symbols"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+symbolgen-core = { path = "../symbolgen-core" }
+serde.workspace = true
+serde_json.workspace = true
+png.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
