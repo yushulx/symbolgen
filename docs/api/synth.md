@@ -1,4 +1,4 @@
-# Synthetic datasets and scene synthesis (0.3.0)
+# Synthetic datasets and scene synthesis (0.4.0)
 
 `symbolgen-synth` turns encoded symbols and background artwork into reproducible test images
 that carry computed ground truth. It is pure Rust, compiles for the same six platforms as the
@@ -324,13 +324,21 @@ entries behind `com.symbolgen.SymbolGenSynth` (`openBarcodeSession`, `openMrzSes
 
 ## Building the synth WebAssembly bundle
 
+The synth module is built together with the base module by `python tools/build_npm.py`, which runs:
+
 ```bash
 cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --profile wasm
-wasm-bindgen --target no-modules --out-dir sdks/web --out-name symbolgen_synth \
+wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen_synth \
   target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
-mv sdks/web/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
+wasm-bindgen --target no-modules --out-dir /tmp/nm-synth --out-name symbolgen_synth \
+  target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
+cp /tmp/nm-synth/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
+cp /tmp/nm-synth/symbolgen_synth_bg.wasm sdks/web/symbolgen_synth_bg.wasm
 ```
 
-The shipped files are `symbolgen_synth_bg.wasm`, `symbolgen_synth_glue.js`,
-`symbolgen-synth-global.js` and the TypeScript declarations `symbolgen_synth.d.ts` /
-`symbolgen_synth_bg.wasm.d.ts`. The CI size budget is 1.8 MB raw / 700 KB gzip.
+`--target web` produces the ESM glue `symbolgen_synth.js` used by `symbolgen-synth.mjs` (browser)
+and `symbolgen-synth.node.mjs` (Node.js); `--target no-modules` produces
+`symbolgen_synth_glue.js` for the classic `symbolgen-synth-global.js` wrapper and the browser
+Worker pool. The shipped files also include `symbolgen_synth_bg.wasm` and the TypeScript
+declarations `symbolgen_synth.d.ts` / `symbolgen_synth_bg.wasm.d.ts`. The CI size budget is
+1.8 MB raw / 700 KB gzip.

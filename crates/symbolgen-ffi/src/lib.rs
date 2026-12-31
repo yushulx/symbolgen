@@ -52,7 +52,7 @@ fn last_error_string() -> Option<String> {
 }
 
 /// Canonical symbology names supported by this build.
-const SYMBOLOGY_IDS: [&str; 60] = symbolgen::SYMBOLOGY_NAMES;
+const SYMBOLOGY_IDS: [&str; 61] = symbolgen::SYMBOLOGY_NAMES;
 
 fn list_symbologies_json() -> Result<String, String> {
     serde_json::to_string(&SYMBOLOGY_IDS.to_vec()).map_err(|e| e.to_string())
@@ -2034,7 +2034,7 @@ mod batch_bc_abi_tests {
     fn symbology_list_includes_batch_c() {
         let list: Vec<String> =
             serde_json::from_str(&take_string(symbolgen_list_symbologies())).unwrap();
-        assert_eq!(list.len(), 60);
+        assert_eq!(list.len(), 61);
         for name in [
             "rmqr",
             "hanxin",

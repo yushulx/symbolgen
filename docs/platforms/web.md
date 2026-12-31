@@ -16,15 +16,20 @@ Archive layout:
 
 | File | Purpose |
 | --- | --- |
-| `symbolgen.mjs` | **Recommended** high-level ESM API (`SymbolGen` class, promise-based init). |
+| `symbolgen.mjs` | **Recommended** high-level ESM API for browsers (`SymbolGen` class, promise-based init). |
+| `symbolgen.node.mjs` | High-level ESM API for Node.js (same API; `SymbolGen.init()` reads the packaged wasm with `node:fs`). |
 | `symbolgen.js` | `wasm-bindgen --target web` ES module glue (default export `init`, named exports below). |
 | `symbolgen_bg.wasm` | Base WebAssembly binary, about 1.49 MB raw / 606 KB gzip. |
-| `symbolgen.d.ts`, `symbolgen_bg.wasm.d.ts` | TypeScript declarations. |
+| `symbolgen.d.ts`, `symbolgen.d.mts`, `symbolgen_bg.wasm.d.ts` | TypeScript declarations (low-level wasm-bindgen exports and high-level ESM API). |
 | `symbolgen-global.js` | Classic-script API exposing the synchronous global `SymbolGen` object. |
 | `symbolgen_glue.js` | `wasm-bindgen --target no-modules` glue loaded by `symbolgen-global.js`. |
+| `symbolgen-synth.mjs` | High-level ESM dataset API for browsers (`SymbolGenSynth`). |
+| `symbolgen-synth.node.mjs` | High-level ESM dataset API for Node.js (same API, main-thread generation). |
+| `symbolgen_synth.js` | `wasm-bindgen --target web` ES module glue loaded by the synth ESM wrappers. |
 | `symbolgen-synth-global.js` | Classic-script dataset engine API (`window.SymbolGenSynth`, asynchronous, loaded on demand). |
 | `symbolgen_synth_bg.wasm` | Dedicated synth WebAssembly binary, about 1.21 MB raw / 514 KB gzip. |
-| `symbolgen_synth_glue.js`, `symbolgen_synth.d.ts`, `symbolgen_synth_bg.wasm.d.ts` | Glue and TypeScript declarations for the synth module. |
+| `symbolgen_synth_glue.js`, `symbolgen_synth.d.ts`, `symbolgen_synth_bg.wasm.d.ts` | no-modules glue and TypeScript declarations for the synth module. |
+| `package.json` | npm manifest (`symbolgen` package, browser and Node.js export conditions). |
 
 The engine is single-threaded; no `SharedArrayBuffer`, COOP or COEP headers are required. For
 parallel batch generation run several independent instances in Web Workers.
@@ -78,9 +83,9 @@ Works directly with `<script type="module">` and without a bundler:
 
 | Method | Returns | Notes |
 | --- | --- | --- |
-| `SymbolGen.init({ wasmUrl? })` | `Promise<SymbolGen>` | `wasmUrl` defaults to `new URL('symbolgen_bg.wasm', import.meta.url)`. |
+| `SymbolGen.init({ wasmUrl? })` | `Promise<SymbolGen>` | Browser: `wasmUrl` defaults to `new URL('symbolgen_bg.wasm', import.meta.url)`. Node.js: `wasmUrl`/`wasmPath` accept a path, URL, bytes or `WebAssembly.Module`; defaults to the packaged `symbolgen_bg.wasm`. |
 | `version` (property) | string | Library version. |
-| `listSymbologies()` | string array | The 60 supported symbology names. |
+| `listSymbologies()` | string array | The 61 supported symbology names. |
 | `templateCatalog()` | array | Document template metadata (`{ id, description }`). |
 | `markCatalog()` | array | Non-barcode mark metadata (`{ id, description }`). |
 | `renderTemplate(template, request)` | object | `{ ...templateMeta, png: Uint8Array }`. |
@@ -104,6 +109,28 @@ of `0`/`1` values for the core symbol without quiet zone. Linear symbols produce
 matrix; PDF417 and all 2D symbols return their module grid.
 
 Errors are thrown as standard `Error` objects whose message comes from the native engine.
+
+### Node.js (`symbolgen` package)
+
+The npm package manifest maps the `node` export condition to `symbolgen.node.mjs`, a Node.js entry
+with the same API as `symbolgen.mjs`. `SymbolGen.init()` reads the packaged `symbolgen_bg.wasm` from
+disk with `node:fs` instead of fetching a URL, so no extra setup is required:
+
+```js
+import { SymbolGen } from 'symbolgen';
+import { writeFileSync } from 'node:fs';
+
+const sg = await SymbolGen.init();
+writeFileSync('qr.png', sg.toPng({ symbology: 'qrcode', text: 'HELLO', scale: 8 }));
+```
+
+`wasmUrl` / `wasmPath` accept a filesystem path, a `file:` or `http(s)` URL, raw wasm bytes (for
+example `readFileSync(...)`) or a compiled `WebAssembly.Module`. The synth module follows the same
+pattern: `import { SymbolGenSynth } from 'symbolgen/synth'` resolves to `symbolgen-synth.node.mjs`
+and generates on the main thread (the browser Worker pool is not used). Node.js 18+ supports the
+ESM entries; CommonJS `require('symbolgen')` works on Node.js 22.12+ (the ESM graph has no
+top-level await). The low-level `symbolgen/wasm` subpath exposes the raw wasm-bindgen exports and
+expects an explicit `init({ module_or_path })` in Node.js (see the package `README.md`).
 
 ### Low-level wasm-bindgen exports (`symbolgen.js`)
 
@@ -147,10 +174,10 @@ const svg = render_svg(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scal
 
 For pages without a module loader, `symbolgen-global.js` exposes a synchronous global `SymbolGen`
 object. It loads `symbolgen_glue.js` and `symbolgen_bg.wasm` synchronously from the same directory
-as the script; query string parameters such as `?v=0.3.0` are forwarded to both requests.
+as the script; query string parameters such as `?v=0.4.0` are forwarded to both requests.
 
 ```html
-<script src="./vendor/symbolgen/symbolgen-global.js?v=0.3.0"></script>
+<script src="./vendor/symbolgen/symbolgen-global.js?v=0.4.0"></script>
 <script>
   SymbolGen.toCanvas('barcode', {
     symbology: 'gs1-128',
@@ -176,13 +203,16 @@ as the script; query string parameters such as `?v=0.3.0` are forwarded to both 
 | `toRgba(request)` | Synchronous. Returns `{ width, height, data: Uint8Array }` (RGBA8). |
 | `structure(request)` | Synchronous. Returns the structure-annotated `Symbol` object. |
 | `matrix(request)` | Synchronous. Returns `{ width, height, modules: Uint8Array }`. |
-| `listSymbologies()` | Array of the 60 supported symbology names. |
+| `listSymbologies()` | Array of the 61 supported symbology names. |
 | `version` (property) | Library version string. |
 | `payloadProfiles()`, `validatePayload(profile, fields)`, `buildPayload(profile, fields)`, `parsePayload(profile, raw)`, `applyFix(fields, fix)`, `expectedFields(profile, fields)` | Payload profile helpers matching the ESM wrapper. |
 | `templateCatalog()`, `markCatalog()`, `renderTemplate(template, request)`, `renderMark(kind, request)`, `renderArtQr(request)` | Template/mark/art QR helpers matching the ESM wrapper (`renderTemplate`/`renderMark` return `{ ...meta, png }`). |
 
 Requests use the same flat object as every other SymbolGen binding: `symbology`, `text` and
 option keys (`scale`, `height`, `ecLevel`, `includetext`, `paddingwidth`, `backgroundcolor`, ...).
+The ESM and classic-script wrappers also accept `bytes` as a `Uint8Array`, any `ArrayBuffer` view
+or an `ArrayBuffer`; it is converted to the JSON byte array the engine expects, and `text` can be
+omitted when `bytes` is non-empty (raw QR byte-mode payloads such as animated-QR chunks).
 See the [C ABI reference](../api/c-abi.md#request-json) for the full option list.
 
 ## Hosting requirements
@@ -191,7 +221,7 @@ See the [C ABI reference](../api/c-abi.md#request-json) for the full option list
 - **MIME type**: serve `.wasm` as `application/wasm`. IIS, nginx, Apache, GitHub Pages and most
   static hosts already do. If the file is returned as `text/plain` or HTML, wasm compilation fails;
   check the Network panel for `symbolgen_bg.wasm`.
-- **Caching**: use a version query (`symbolgen-global.js?v=0.3.0`, `symbolgen.mjs?v=0.3.0`) or
+- **Caching**: use a version query (`symbolgen-global.js?v=0.4.0`, `symbolgen.mjs?v=0.4.0`) or
   immutable hashed filenames and update it when you replace the files. The ESM wrapper can pass
   `wasmUrl` with your own version.
 - **No COOP/COEP or threads**: the binary is single-threaded. Multi-threaded batch work is done
@@ -210,18 +240,43 @@ See the [C ABI reference](../api/c-abi.md#request-json) for the full option list
 
 ```bash
 cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --profile wasm
+cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --profile wasm
 
 wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen \
   target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
-
 wasm-bindgen --target no-modules --out-dir /tmp/nm --out-name symbolgen \
   target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
 cp /tmp/nm/symbolgen.js sdks/web/symbolgen_glue.js
+
+wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen_synth \
+  target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
+wasm-bindgen --target no-modules --out-dir /tmp/nm-synth --out-name symbolgen_synth \
+  target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
+cp /tmp/nm-synth/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
+cp /tmp/nm-synth/symbolgen_synth_bg.wasm sdks/web/symbolgen_synth_bg.wasm
 ```
 
-Both `wasm-bindgen` invocations must use the same `--out-name` so the glue's import module name
-(`./symbolgen_bg.js`) matches the shared `symbolgen_bg.wasm` binary. The release workflow runs
-these commands and packages the result as `symbolgen-web.tar.gz`.
+Each pair of `wasm-bindgen` invocations must use the same `--out-name` so the glue's import module
+name matches the shared wasm binary. `python tools/build_npm.py` runs all of these commands,
+refreshes `sdks/web`, and assembles the publishable npm package in `dist/npm`.
+
+## Publishing the npm package
+
+`sdks/web/package.json` is the npm manifest. Assemble the package and verify the packed tarball
+before publishing:
+
+```bash
+python tools/build_npm.py              # cargo build + wasm-bindgen (web + no-modules) + assemble
+# or: python tools/build_npm.py --skip-build   # reuse existing sdks/web artifacts
+
+node tools/npm_smoke.mjs dist/npm      # npm pack + temp install + Node ESM/CJS/synth smoke test
+cd dist/npm && npm login && npm publish
+```
+
+The build script checks that `sdks/web/package.json` and `Cargo.toml` carry the same version and
+that every runtime file is listed in the manifest's `files` array. `dist/npm` is self-contained:
+it includes `package.json`, the runtime JS/wasm/type files, `README.md` and the licence files.
+Publishing can also be run from the repository root as `npm publish dist/npm`.
 
 ## Troubleshooting
 

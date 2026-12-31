@@ -82,8 +82,17 @@ enum QrPart {
     Fnc1First,
     Fnc1Second,
     Eci(u32),
-    StructuredAppend { index: u8, total: u8, parity: u8 },
-    Data { mode: QrMode, text: String },
+    StructuredAppend {
+        index: u8,
+        total: u8,
+        parity: u8,
+    },
+    Data {
+        mode: QrMode,
+        text: String,
+    },
+    /// Raw byte payload encoded as one byte-mode segment without any UTF-8 transformation.
+    Bytes(Vec<u8>),
 }
 
 fn kanji_shift_jis_value(ch: char) -> Option<u16> {
@@ -239,6 +248,7 @@ fn part_bit_count(part: &QrPart, version: u32, gs1: bool) -> usize {
         QrPart::Data { mode, text } => {
             4 + mode.cc_bits(version) + segment_payload_bits(*mode, text, gs1).len()
         }
+        QrPart::Bytes(bytes) => 4 + QrMode::Byte.cc_bits(version) + bytes.len() * 8,
     }
 }
 
@@ -330,7 +340,7 @@ fn choose_version(
                         QrPart::Data {
                             mode: QrMode::Byte,
                             ..
-                        }
+                        } | QrPart::Bytes(_)
                     )
                 })
             {
@@ -389,6 +399,13 @@ fn build_data_codewords(
                     text,
                     gs1 && *mode == QrMode::Alphanumeric,
                 ));
+            }
+            QrPart::Bytes(bytes) => {
+                push_bits(&mut bits, QrMode::Byte.indicator(), 4);
+                push_bits(&mut bits, bytes.len() as u32, QrMode::Byte.cc_bits(version));
+                for &b in bytes {
+                    push_bits(&mut bits, u32::from(b), 8);
+                }
             }
         }
         if bits.len() > capacity_bits {
@@ -647,7 +664,8 @@ pub fn encode_qr_rich(
     opts: &crate::model::EncodeOptions,
     force_gs1: Option<bool>,
 ) -> EncodeResult<QrOutput> {
-    if text.is_empty() {
+    let raw_bytes = opts.bytes.as_deref().filter(|b| !b.is_empty());
+    if text.is_empty() && raw_bytes.is_none() {
         return Err(EncodeError::EmptyInput);
     }
     let gs1 = force_gs1.unwrap_or(false);
@@ -677,7 +695,17 @@ pub fn encode_qr_rich(
     // Build high-level parts.
     let mut parts: Vec<QrPart> = Vec::new();
     let mode_name;
-    if gs1 {
+    if let Some(raw) = raw_bytes {
+        if gs1 {
+            return Err(EncodeError::param(
+                "bytes",
+                "",
+                "the bytes option cannot be combined with GS1 QR/FNC1 mode",
+            ));
+        }
+        parts.push(QrPart::Bytes(raw.to_vec()));
+        mode_name = "byte".to_string();
+    } else if gs1 {
         // GS1 QR Code (ISO/IEC 18004 + GS1 General Specifications):
         // FNC1 first position (0101) precedes the data; data FNC1 separators are encoded as ASCII GS (0x1D)
         // in byte mode. (FNC1 second position 1001 is reserved for an AIM application indicator at start.)
@@ -777,37 +805,37 @@ pub fn encode_qr_rich(
                 text: text.to_string(),
             });
         }
-        if let Some(sa) = &opts.structured_append {
-            if mode_name == "fnc1" {
-                return Err(EncodeError::param(
-                    "structuredAppend",
-                    "",
-                    "QR Structured Append cannot be combined with GS1/FNC1 mode",
-                ));
-            }
-            if !(2..=16).contains(&sa.total) {
-                return Err(EncodeError::param(
-                    "structuredAppend.total",
-                    sa.total.to_string(),
-                    "Structured Append total must be 2..=16",
-                ));
-            }
-            if sa.index >= sa.total {
-                return Err(EncodeError::param(
-                    "structuredAppend.index",
-                    sa.index.to_string(),
-                    "Structured Append index must be 0..total-1",
-                ));
-            }
-            parts.insert(
-                0,
-                QrPart::StructuredAppend {
-                    index: sa.index,
-                    total: sa.total,
-                    parity: sa.parity,
-                },
-            );
+    }
+    if let Some(sa) = &opts.structured_append {
+        if mode_name == "fnc1" {
+            return Err(EncodeError::param(
+                "structuredAppend",
+                "",
+                "QR Structured Append cannot be combined with GS1/FNC1 mode",
+            ));
         }
+        if !(2..=16).contains(&sa.total) {
+            return Err(EncodeError::param(
+                "structuredAppend.total",
+                sa.total.to_string(),
+                "Structured Append total must be 2..=16",
+            ));
+        }
+        if sa.index >= sa.total {
+            return Err(EncodeError::param(
+                "structuredAppend.index",
+                sa.index.to_string(),
+                "Structured Append index must be 0..total-1",
+            ));
+        }
+        parts.insert(
+            0,
+            QrPart::StructuredAppend {
+                index: sa.index,
+                total: sa.total,
+                parity: sa.parity,
+            },
+        );
     }
 
     let max_auto_byte = opts.max_auto_byte_version.unwrap_or(40);

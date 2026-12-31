@@ -106,7 +106,7 @@ const { png, width, height, meta } = SymbolGen.renderTemplate('boarding_pass_pap
 | `aamva_card` | 85.6 × 54 | `side` (`front` or `back`), `record` (AAMVA fields; defaults to a specimen record) | Front: card layout; back: PDF417 AAMVA v10 payload, `aamvaLength`/`aamvaVersion`/`payloadPreview` in metadata; always `SPECIMEN` |
 | `boarding_pass_paper` | 80 × 200 | `record` (BCBP fields; default specimen leg YUL→FRA), `symbology` (`pdf417`), `options` | IATA BCBP barcode, passenger/route grid, `SPECIMEN` |
 | `boarding_pass_wallet` | 104 × 50 | same as `boarding_pass_paper` | Compact mobile-wallet layout |
-| `mrz_passport_page` | 125 × 88 | `record` (MRZ fields, format forced to `td3` unless specified) | Passport data page placeholder with OCR-B style MRZ band at ICAO pitch (2.54 mm) / line height (3.20 mm) |
+| `mrz_passport_page` | 125 × 88 | `record` (MRZ fields, format forced to `td3` unless specified) | Passport data page placeholder with an OCR-B MRZ band (embedded OCR-B outlines, 2.0 mm cap height) at ICAO pitch (2.54 mm) / line height (3.20 mm) |
 | `mrz_id_card` | 85.6 × 54 | `record` (format forced to `td1` unless specified) | ID card front with three-line MRZ |
 | `mrz_visa` | 125 × 88 | `record` (format forced to `mrva` unless specified) | Visa sticker with two-line MRZ |
 | `tax_stamp_scene_label` | 60 × 32 | `widthMm`, `heightMm`, `symbology` (`datamatrix`), `text` (`TS1\|ISS=TEST-01\|SER=0000000001\|CAT=TOBACCO`), `options` | Mandatory `TEST ONLY - NOT A VALID TAX STAMP` and `SPECIMEN` notices |
@@ -119,7 +119,7 @@ MRZ templates:
 - `MRZ_CHAR_PITCH_MM = 2.54`, `MRZ_LINE_HEIGHT_MM = 3.20`, `MRZ_CHAR_HEIGHT_MM = 2.0`.
 - `detect_format(lines) -> Option<&'static str>` (`TD1`, `TD2`, `TD3`, `MRVA`, `MRVB`).
 - `format_line_lengths(format) -> Option<&'static [usize]>`.
-- `render_mrz_lines(...) -> MrzBlockResult` renders OCR-B-like text onto a `Canvas` at fixed pitch.
+- `render_mrz_lines(...) -> MrzBlockResult` fills OCR-B glyph outlines (embedded OFL OCR-B derived outlines, no system font) onto a `Canvas` at fixed 2.54 mm pitch; the raster output is anti-aliased and shaped like printed MRZ text for OCR/MRZ readers.
 - `mrz_band_rect(format, page_width_mm, page_height_mm, margin_mm) -> Option<[f64; 4]>` returns the
   MRZ zone rectangle for a given page size.
 

@@ -1,96 +1,94 @@
-declare namespace wasm_bindgen {
-    /* tslint:disable */
-    /* eslint-disable */
+/* tslint:disable */
+/* eslint-disable */
 
+/**
+ * Barcode stress dataset session.
+ */
+export class SynthBarcodeSession {
+    free(): void;
+    [Symbol.dispose](): void;
     /**
-     * Barcode stress dataset session.
+     * Registers compressed PNG/WebP bytes for one background name.
      */
-    export class SynthBarcodeSession {
-        free(): void;
-        [Symbol.dispose](): void;
-        /**
-         * Registers compressed PNG/WebP bytes for one background name.
-         */
-        add_background(name: string, bytes: Uint8Array | number[]): void;
-        /**
-         * Full `barcode-benchmark/1.0` annotation object as JSON.
-         */
-        annotations_json(): string;
-        /**
-         * STORE-only ZIP archive containing every PNG plus `annotations.json`.
-         */
-        build_zip(): Uint8Array;
-        count(): number;
-        /**
-         * Imports a sample generated in another session (for example a Worker)
-         * so annotations and ZIP export reuse it without regenerating the image.
-         */
-        import_sample(index: number, meta_json: string, png: Uint8Array | number[]): void;
-        constructor(spec_json: string);
-        /**
-         * Generates (if needed) one sample and returns its metadata JSON.
-         */
-        sample_meta_json(index: number): string;
-        /**
-         * PNG bytes of one sample.
-         */
-        sample_png(index: number): Uint8Array;
-        seed_json(): string;
-    }
-
+    add_background(name: string, bytes: Uint8Array | number[]): void;
     /**
-     * MRZ stress dataset session.
+     * Full `barcode-benchmark/1.0` annotation object as JSON.
      */
-    export class SynthMrzSession {
-        free(): void;
-        [Symbol.dispose](): void;
-        annotations_json(): string;
-        build_zip(): Uint8Array;
-        count(): number;
-        constructor(spec_json: string);
-        /**
-         * Identity, MRZ text and page size for sample `index`.
-         */
-        plan_json(index: number): string;
-        /**
-         * Applies the degradation pipeline to a rendered RGBA page.
-         */
-        render_sample(index: number, rgba: Uint8Array | number[], width: number, height: number, mrz_rect_json: string): string;
-        sample_png(index: number): Uint8Array;
-        seed_json(): string;
-    }
-
+    annotations_json(): string;
     /**
-     * Result of a tax-stamp scene render: PNG bytes plus metadata JSON.
+     * STORE-only ZIP archive containing every PNG plus `annotations.json`.
      */
-    export class SynthRenderResult {
-        private constructor();
-        free(): void;
-        [Symbol.dispose](): void;
-        get_meta_json(): string;
-        get_png(): Uint8Array;
-    }
-
+    build_zip(): Uint8Array;
+    count(): number;
     /**
-     * JSON array of the built-in background names used by the barcode dataset.
+     * Imports a sample generated in another session (for example a Worker)
+     * so annotations and ZIP export reuse it without regenerating the image.
      */
-    export function barcode_background_names_json(): string;
-
+    import_sample(index: number, meta_json: string, png: Uint8Array | number[]): void;
+    constructor(spec_json: string);
     /**
-     * Version of the synth bindings (matches the workspace version).
+     * Generates (if needed) one sample and returns its metadata JSON.
      */
-    export function synth_version(): string;
-
+    sample_meta_json(index: number): string;
     /**
-     * Renders one tax-stamp scene from a request JSON, background image bytes and
-     * the symbol's RGBA PNG bytes.
+     * PNG bytes of one sample.
      */
-    export function taxstamp_render(request_json: string, background_bytes: Uint8Array | number[], symbol_png: Uint8Array | number[]): SynthRenderResult;
-
+    sample_png(index: number): Uint8Array;
+    seed_json(): string;
 }
-declare type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
-declare interface InitOutput {
+/**
+ * MRZ stress dataset session.
+ */
+export class SynthMrzSession {
+    free(): void;
+    [Symbol.dispose](): void;
+    annotations_json(): string;
+    build_zip(): Uint8Array;
+    count(): number;
+    constructor(spec_json: string);
+    /**
+     * Identity, MRZ text and page size for sample `index`.
+     */
+    plan_json(index: number): string;
+    /**
+     * Applies the degradation pipeline to a rendered RGBA page.
+     */
+    render_sample(index: number, rgba: Uint8Array | number[], width: number, height: number, mrz_rect_json: string): string;
+    sample_png(index: number): Uint8Array;
+    seed_json(): string;
+}
+
+/**
+ * Result of a tax-stamp scene render: PNG bytes plus metadata JSON.
+ */
+export class SynthRenderResult {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    get_meta_json(): string;
+    get_png(): Uint8Array;
+}
+
+/**
+ * JSON array of the built-in background names used by the barcode dataset.
+ */
+export function barcode_background_names_json(): string;
+
+/**
+ * Version of the synth bindings (matches the workspace version).
+ */
+export function synth_version(): string;
+
+/**
+ * Renders one tax-stamp scene from a request JSON, background image bytes and
+ * the symbol's RGBA PNG bytes.
+ */
+export function taxstamp_render(request_json: string, background_bytes: Uint8Array | number[], symbol_png: Uint8Array | number[]): SynthRenderResult;
+
+export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
+
+export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_synthbarcodesession_free: (a: number, b: number) => void;
     readonly __wbg_synthmrzsession_free: (a: number, b: number) => void;
@@ -126,19 +124,17 @@ declare interface InitOutput {
     readonly __wbindgen_start: () => void;
 }
 
-declare type SyncInitInput = BufferSource | WebAssembly.Module;
+export type SyncInitInput = BufferSource | WebAssembly.Module;
 
-declare namespace wasm_bindgen {
-    /**
-     * Instantiates the given `module`, which can either be bytes or
-     * a precompiled `WebAssembly.Module`.
-     *
-     * @param {{ module: SyncInitInput }} module - Passing `SyncInitInput` directly is deprecated.
-     *
-     * @returns {InitOutput}
-     */
-    export function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput;
-}
+/**
+ * Instantiates the given `module`, which can either be bytes or
+ * a precompiled `WebAssembly.Module`.
+ *
+ * @param {{ module: SyncInitInput }} module - Passing `SyncInitInput` directly is deprecated.
+ *
+ * @returns {InitOutput}
+ */
+export function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput;
 
 /**
  * If `module_or_path` is {RequestInfo} or {URL}, makes a request and
@@ -148,4 +144,4 @@ declare namespace wasm_bindgen {
  *
  * @returns {Promise<InitOutput>}
  */
-declare function wasm_bindgen (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;
+export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;

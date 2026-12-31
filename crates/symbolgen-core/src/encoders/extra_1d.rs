@@ -8,8 +8,8 @@
 use crate::error::{EncodeError, EncodeResult};
 use crate::model::{EncodeOptions, Geometry, Symbol, SymbolMeta, SymbologyId};
 use crate::tables::postal::{
-    AUSPOST_CHARS, AUSPOST_ENCS, C25_INDUSTRIAL, C25_MATRIX, CODE11_ENCS, KIX_CHARS, KIX_ENCS,
-    PLANET_ENCS, POSTNET_ENCS, ROYALMAIL_CHARS, ROYALMAIL_ENCS,
+    AUSPOST_CHARS, AUSPOST_ENCS, C25_IATA, C25_INDUSTRIAL, C25_MATRIX, CODE11_ENCS, KIX_CHARS,
+    KIX_ENCS, PLANET_ENCS, POSTNET_ENCS, ROYALMAIL_CHARS, ROYALMAIL_ENCS,
 };
 
 use super::maxicode::gf64_mul;
@@ -213,7 +213,7 @@ pub fn encode_code11(text: &str, opts: &EncodeOptions) -> EncodeResult<Symbol> {
     ))
 }
 
-/// Encodes Industrial (Standard) 2 of 5 or Matrix 2 of 5.
+/// Encodes Industrial (Standard) 2 of 5, IATA 2 of 5 or Matrix 2 of 5.
 pub fn encode_code25_variant(
     sym: SymbologyId,
     text: &str,
@@ -223,6 +223,7 @@ pub fn encode_code25_variant(
     let data = check_digits_only(text, symbology_name)?;
     let encs: &[&str] = match sym {
         SymbologyId::Industrial2Of5 => &C25_INDUSTRIAL,
+        SymbologyId::Iata2Of5 => &C25_IATA,
         SymbologyId::Matrix2Of5 => &C25_MATRIX,
         _ => unreachable!(),
     };

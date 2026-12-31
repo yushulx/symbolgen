@@ -48,11 +48,23 @@ pub fn parse_encode_request(
         .and_then(|v| v.as_str())
         .ok_or_else(|| "encode request requires a string `symbology` field".to_string())?;
     let symbology = resolve_symbology(name)?;
-    let text = obj
-        .get("text")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| "encode request requires a string `text` field".to_string())?
-        .to_string();
+    let has_bytes = obj
+        .get("bytes")
+        .and_then(|v| v.as_array())
+        .is_some_and(|a| !a.is_empty());
+    let text = match obj.get("text") {
+        Some(v) => v
+            .as_str()
+            .ok_or_else(|| "encode request `text` must be a string".to_string())?
+            .to_string(),
+        None if has_bytes => String::new(),
+        None => {
+            return Err(
+                "encode request requires a string `text` field or a non-empty `bytes` array"
+                    .to_string(),
+            )
+        }
+    };
     let mut options_value = request.clone();
     if let Some(map) = options_value.as_object_mut() {
         map.remove("symbology");

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SymbolGen web smoke</title>
+  <style>
+    body { font: 14px/1.4 Consolas, monospace; margin: 20px; background: #f7f9fc; color: #1b2430; }
+    h1 { font-size: 18px; }
+    .pass { color: #0a7a33; }
+    .fail { color: #b3261e; }
+    li { margin: 2px 0; }
+    canvas { display: none; }
+  </style>
+</head>
+<body>
+  <h1 id="status">SymbolGen web smoke running...</h1>
+  <ul id="results"></ul>
+  <canvas id="smoke-canvas"></canvas>
+
+  <!-- Classic browser scripts must be loadable from the package root. -->
+  <script src="/symbolgen-global.js"></script>
+  <script src="/symbolgen-synth-global.js"></script>
+  <script type="module">
+    const results = [];
+    const warnings = [];
+    const originalWarn = console.warn.bind(console);
+    console.warn = (...args) => {
+      warnings.push(args.map((a) => (a && a.message ? a.message : String(a))).join(' '));
+      originalWarn(...args);
+    };
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message || 'assertion failed');
+    }
+    function isPng(bytes) {
+      return bytes instanceof Uint8Array && bytes.length > 100 &&
+        bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+    }
+    function isZip(bytes) {
+      return bytes instanceof Uint8Array && bytes.length > 32 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+    }
+    async function test(name, fn) {
+      try {
+        const detail = await fn();
+        results.push({ name, ok: true, detail: detail === undefined ? '' : String(detail) });
+      } catch (e) {
+        results.push({ name, ok: false, detail: e && e.message ? e.message : String(e) });
+      }
+    }
+
+    const qrRequest = { symbology: 'qrcode', text: 'HELLO', scale: 6, ecLevel: 'H' };
+
+    // ---- ESM high-level API (browser default entry, fetch of bundled wasm) ----------------
+    let SymbolGenEsm;
+    let esmImportError = null;
+    try {
+      ({ SymbolGen: SymbolGenEsm } = await import('/symbolgen.mjs'));
+    } catch (e) {
+      esmImportError = e;
+    }
+
+    await test('ESM module import', async () => {
+      assert(!esmImportError, esmImportError && esmImportError.message);
+      assert(typeof SymbolGenEsm.init === 'function', 'SymbolGen.init missing');
+      return 'symbolgen.mjs';
+    });
+
+    let sg = null;
+    await test('ESM SymbolGen.init() loads wasm by default URL', async () => {
+      assert(!esmImportError, esmImportError && esmImportError.message);
+      sg = await SymbolGenEsm.init();
+      assert(sg.version === '0.4.0', `version ${sg.version}`);
+      assert(sg.listSymbologies().length === 61, 'expected 61 symbologies');
+      return `version ${sg.version}, 61 symbologies`;
+    });
+
+    await test('ESM toPng / toSvg / toRgba / matrix', async () => {
+      assert(sg, 'init failed');
+      const png = sg.toPng(qrRequest);
+      assert(isPng(png), 'toPng did not return PNG');
+      const svg = sg.toSvg(qrRequest);
+      assert(svg.startsWith('<svg') && svg.includes('</svg>'), 'toSvg invalid');
+      const rgba = sg.toRgba(qrRequest);
+      assert(rgba.width > 0 && rgba.height > 0 && rgba.data.length === rgba.width * rgba.height * 4, 'toRgba invalid');
+      const matrix = sg.matrix({ symbology: 'datamatrix', text: 'HELLO' });
+      assert(matrix.width === matrix.height && matrix.modules.length === matrix.width * matrix.height, 'matrix invalid');
+      return `PNG ${png.length} B, SVG ${svg.length} chars, RGBA ${rgba.width}x${rgba.height}`;
+    });
+
+    await test('ESM encode handle + payload + template/mark/art QR', async () => {
+      assert(sg, 'init failed');
+      const symbol = sg.encode({ symbology: 'pdf417', text: 'HELLO', columns: 4 });
+      const structure = symbol.structure();
+      assert(structure.meta.symbology === 'pdf417', 'structure mismatch');
+      assert(isPng(symbol.toPng({ scale: 3 })), 'handle toPng failed');
+      symbol.free();
+      assert(sg.buildPayload('vin', { wmi: '1HG', vds: 'CM826', year: '2003', plant: 'A', serial: '004352' }) === '1HGCM82633A004352', 'VIN payload mismatch');
+      const report = sg.validatePayload('vin', { vin: '1HGCM82643A004352' });
+      assert(report.ok === false && report.issues[0].fix.action === 'setVin', 'validatePayload mismatch');
+      const label = sg.renderTemplate('bare_symbol', { fields: { symbology: 'qrcode', text: 'HELLO' } });
+      assert(label.template === 'bare_symbol' && isPng(label.png), 'renderTemplate failed');
+      const mark = sg.renderMark('micr', {});
+      assert(mark.kind === 'micr' && isPng(mark.png), 'renderMark failed');
+      const art = sg.renderArtQr({ text: 'https://example.com/art', moduleSize: 6 });
+      assert(art.report.scannable === true && isPng(art.png), 'renderArtQr failed');
+      return `template PNG ${label.png.length} B, mark PNG ${mark.png.length} B, art PNG ${art.png.length} B`;
+    });
+
+    // ---- Classic global script -----------------------------------------------------------
+    await test('classic symbolgen-global.js API', async () => {
+      assert(window.SymbolGen && typeof window.SymbolGen.toPng === 'function', 'window.SymbolGen missing');
+      assert(window.SymbolGen.version === '0.4.0', `version ${window.SymbolGen.version}`);
+      assert(isPng(window.SymbolGen.toPng(qrRequest)), 'global toPng failed');
+      assert(window.SymbolGen.toSvg(qrRequest).startsWith('<svg'), 'global toSvg failed');
+      const canvas = document.getElementById('smoke-canvas');
+      window.SymbolGen.toCanvas(canvas, qrRequest);
+      assert(canvas.width > 0 && canvas.height > 0, 'global toCanvas size');
+      assert(canvas.toDataURL('image/png').length > 100, 'global toCanvas produced no image');
+      const matrix = window.SymbolGen.matrix({ symbology: 'qrcode', text: 'HELLO' });
+      assert(matrix.width === 21 && matrix.modules.length === 441, 'global matrix');
+      return `canvas ${canvas.width}x${canvas.height}, version ${window.SymbolGen.version}`;
+    });
+
+    // ---- Synth ESM (main thread + browser Worker pool) -----------------------------------
+    let synthEsm = null;
+    let synthImportError = null;
+    try {
+      ({ SymbolGenSynth: synthEsm } = await import('/symbolgen-synth.mjs'));
+    } catch (e) {
+      synthImportError = e;
+    }
+
+    await test('ESM synth module import + version/backgrounds', async () => {
+      assert(!synthImportError, synthImportError && synthImportError.message);
+      assert(await synthEsm.version() === '0.4.0', 'synth version mismatch');
+      const names = await synthEsm.barcodeBackgroundNames();
+      assert(names.length === 36 && names.includes('concrete'), 'background names mismatch');
+      return `version ${await synthEsm.version()}, ${names.length} backgrounds`;
+    });
+
+    const barcodeSpec = {
+      seed: 'smoke',
+      samples: 2,
+      symbols: 1,
+      symbology: 'qrcode',
+      degradations: { module: [3, 3], frame: [1.6, 1.6], contrast: [1, 1], crop: [1, 1], scale: [1, 1] },
+    };
+
+    await test('ESM synth main-thread session (workers: 0)', async () => {
+      assert(!synthImportError, synthImportError && synthImportError.message);
+      const session = await synthEsm.openBarcodeSession(barcodeSpec, { workers: 0 });
+      assert(session.count() === 2, 'count mismatch');
+      assert(session.workers === 0, 'expected main thread');
+      const sample = session.sample(0);
+      assert(isPng(sample.png), 'sample PNG invalid');
+      assert(sample.blob instanceof Blob && sample.blob.size === sample.png.length, 'sample blob invalid');
+      const annotations = session.annotations();
+      assert(annotations.format === 'barcode-benchmark/1.0' && annotations.images.length === 2, 'annotations mismatch');
+      const zip = session.buildZip();
+      assert(isZip(zip), 'ZIP invalid');
+      session.dispose();
+      return `PNG ${sample.png.length} B, ZIP ${zip.length} B`;
+    });
+
+    await test('ESM synth Worker pool generation (workers: 2)', async () => {
+      assert(!synthImportError, synthImportError && synthImportError.message);
+      const spec = { ...barcodeSpec, samples: 3 };
+      const session = await synthEsm.openBarcodeSession(spec, { workers: 2 });
+      assert(session.workers === 2, `expected 2 workers, got ${session.workers}`);
+      let progress = 0;
+      const samples = await session.generateAllAsync((done, total) => {
+        assert(done >= 1 && done <= total, 'bad progress');
+        progress = done;
+      });
+      assert(progress === 3, `progress ${progress}`);
+      assert(Array.isArray(samples) && samples.length === 3, 'samples length');
+      for (const sample of samples) assert(isPng(sample.png), 'worker PNG invalid');
+      const annotations = session.annotations();
+      assert(annotations.images.length === 3, 'annotations images');
+      const zip = await session.buildZipAsync();
+      assert(isZip(zip), 'async ZIP invalid');
+      session.dispose();
+      return `3 samples, PNG ${samples[0].png.length} B, ZIP ${zip.length} B`;
+    });
+
+    await test('ESM synth no worker fallback warning', async () => {
+      const workerWarnings = warnings.filter((w) => w.includes('worker pool unavailable'));
+      assert(workerWarnings.length === 0, workerWarnings.join(' | '));
+      return 'no fallback warnings';
+    });
+
+    // ---- Synth classic global script -----------------------------------------------------
+    await test('classic symbolgen-synth-global.js API', async () => {
+      const synthGlobal = window.SymbolGenSynth;
+      assert(synthGlobal && typeof synthGlobal.openBarcodeSession === 'function', 'window.SymbolGenSynth missing');
+      assert(await synthGlobal.version() === '0.4.0', 'synth global version');
+      const session = await synthGlobal.openBarcodeSession({ ...barcodeSpec, samples: 1 }, { workers: 0 });
+      assert(session.count() === 1, 'global session count');
+      assert(isPng(session.samplePng(0)), 'global session PNG');
+      session.dispose();
+      return 'window.SymbolGenSynth OK';
+    });
+
+    // ---- Summary -------------------------------------------------------------------------
+    const failed = results.filter((r) => !r.ok);
+    const status = document.getElementById('status');
+    status.textContent = failed.length === 0 ? 'WEB SMOKE PASS' : `WEB SMOKE FAIL (${failed.length})`;
+    status.className = failed.length === 0 ? 'pass' : 'fail';
+    const list = document.getElementById('results');
+    for (const r of results) {
+      const li = document.createElement('li');
+      li.className = r.ok ? 'pass' : 'fail';
+      li.textContent = `${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.detail ? ' - ' + r.detail : ''}`;
+      list.appendChild(li);
+    }
+    window.__smoke = {
+      ok: failed.length === 0,
+      tests: results,
+      warnings,
+      userAgent: navigator.userAgent,
+      hardwareConcurrency: navigator.hardwareConcurrency,
+    };
+  </script>
+</body>
+</html>

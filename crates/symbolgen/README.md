@@ -4,7 +4,7 @@ Pure-Rust cross-platform generator for barcodes, 2D codes, MRZ and machine-reada
 
 `symbolgen` is the facade crate that ties the SymbolGen workspace together:
 
-- 60 symbologies (retail/logistics 1D, PATCH Code, QR/Micro QR, Data Matrix, PDF417, MicroPDF417,
+- 61 symbologies (retail/logistics 1D, PATCH Code, QR/Micro QR, Data Matrix, PDF417, MicroPDF417,
   Aztec, MaxiCode, DotCode, GS1 Composite, rMQR, Han Xin, Grid Matrix, Mailmark, Japan Post, FIM,
   Telepen, Pharmacode Two-Track, EAN/UPC add-ons, postal codes)
 - Structure-annotated `Symbol` IR (`segments`, `codewords`, Reed-Solomon blocks, module matrix)

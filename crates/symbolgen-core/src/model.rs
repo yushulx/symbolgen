@@ -129,6 +129,9 @@ pub enum SymbologyId {
     /// Matrix 2 of 5.
     #[serde(rename = "matrix2of5")]
     Matrix2Of5,
+    /// IATA 2 of 5 (digits encoded like Industrial 2 of 5 with IATA start/stop patterns).
+    #[serde(rename = "iata2of5")]
+    Iata2Of5,
     /// Italian Code 32 (pharmacode).
     #[serde(rename = "code32")]
     Code32,
@@ -189,7 +192,7 @@ pub enum SymbologyId {
 }
 
 /// Canonical names of every supported symbology (matches [`SymbologyId::name`]).
-pub const SYMBOLOGY_NAMES: [&str; 60] = [
+pub const SYMBOLOGY_NAMES: [&str; 61] = [
     "qrcode",
     "gs1qrcode",
     "gs1dlqrcode",
@@ -233,6 +236,7 @@ pub const SYMBOLOGY_NAMES: [&str; 60] = [
     "code11",
     "industrial2of5",
     "matrix2of5",
+    "iata2of5",
     "code32",
     "postnet",
     "planet",
@@ -299,6 +303,7 @@ impl SymbologyId {
             "code11" => Self::Code11,
             "industrial2of5" => Self::Industrial2Of5,
             "matrix2of5" => Self::Matrix2Of5,
+            "iata2of5" | "iata" => Self::Iata2Of5,
             "code32" => Self::Code32,
             "postnet" => Self::Postnet,
             "planet" => Self::Planet,
@@ -366,6 +371,7 @@ impl SymbologyId {
             Self::Code11 => "code11",
             Self::Industrial2Of5 => "industrial2of5",
             Self::Matrix2Of5 => "matrix2of5",
+            Self::Iata2Of5 => "iata2of5",
             Self::Code32 => "code32",
             Self::Postnet => "postnet",
             Self::Planet => "planet",
@@ -416,6 +422,7 @@ impl SymbologyId {
                 | Self::Code11
                 | Self::Industrial2Of5
                 | Self::Matrix2Of5
+                | Self::Iata2Of5
                 | Self::Code32
                 | Self::Postnet
                 | Self::Planet
@@ -485,7 +492,7 @@ impl SymbologyId {
             Self::MicroPdf417 => "]L4",
             Self::DataMatrixRectangular => "]d1",
             Self::Code11 => "]H0",
-            Self::Industrial2Of5 | Self::Matrix2Of5 => "]I0",
+            Self::Industrial2Of5 | Self::Matrix2Of5 | Self::Iata2Of5 => "]I0",
             Self::Code32 => "]A0",
             Self::Postnet | Self::Planet | Self::OneCode => "]X0",
             Self::Gs1_128Composite => "]C1",
@@ -819,6 +826,10 @@ pub struct EncodeOptions {
     /// (for example MaxiCode mode `2..6`, passed as a JSON string or number).
     #[serde(default, deserialize_with = "de_opt_string_or_num")]
     pub mode: Option<String>,
+    /// Raw byte payload for QR byte mode (JSON array of byte values `0..255`). When non-empty,
+    /// the QR encoder emits one byte-mode segment containing these bytes verbatim and ignores
+    /// `text` (which may then be omitted or empty). Only `qrcode` supports this option.
+    pub bytes: Option<Vec<u8>>,
     /// Maximum version used during automatic QR version selection (defaults to 40).
     pub max_auto_byte_version: Option<u32>,
     /// Requested columns (PDF417, DotCode, DataBar Expanded Stacked segments per row).
@@ -950,7 +961,7 @@ mod tests {
 
     #[test]
     fn symbology_names_round_trip() {
-        assert_eq!(SYMBOLOGY_NAMES.len(), 60);
+        assert_eq!(SYMBOLOGY_NAMES.len(), 61);
         for name in SYMBOLOGY_NAMES {
             let id = SymbologyId::from_name(name)
                 .unwrap_or_else(|| panic!("{name} does not resolve to a symbology"));

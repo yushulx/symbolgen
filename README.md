@@ -13,6 +13,10 @@ ground truth.
 The workspace builds for Windows, Linux, macOS, Android, iOS and WebAssembly
 (`wasm32-unknown-unknown`) from the same code base with no C toolchain dependencies.
 
+**Live browser demo:** <https://yushulx.me/tools/symbolgen/> — 102 live samples rendered in the
+browser by the WebAssembly build: barcodes and Dense QR, structured payloads, MRZ pages and other
+document templates, receipts, stamps, calibration marks and Art QR.
+
 ## Downloads and documentation
 
 Prebuilt SDK archives are published on [GitHub Releases](https://github.com/yushulx/symbolgen/releases)
@@ -45,7 +49,7 @@ Documentation: [docs/README.md](docs/README.md) ·
 | `symbolgen-synth` | Deterministic scene synthesis, degradations and benchmark datasets (`barcode-benchmark/1.0`, `mrz-benchmark/1.0`, tax-stamp scenes) |
 | `symbolgen` | Facade tying core, render and payload together; `synth` feature re-exports `symbolgen-synth` |
 | `symbolgen-ffi` | Stable C ABI (`symbolgen.h` with `SYMBOLGEN_SYMBOLOGY_*` constants), cdylib/staticlib |
-| `symbolgen-wasm` | `wasm-bindgen` bindings (`=0.2.130`) and the browser API in `sdks/web` |
+| `symbolgen-wasm` | `wasm-bindgen` bindings (`=0.2.130`) and the browser/Node.js API in `sdks/web` |
 | `symbolgen-synth-wasm` | Dedicated WebAssembly bindings for the synthetic dataset engine |
 | `symbolgen-cli` | Command line tool (`encode`, `payload`, `dataset`, `template`, `mark`, `art-qr`, `symbologies`, `profiles`, `templates`, `marks`) |
 
@@ -53,7 +57,7 @@ Documentation: [docs/README.md](docs/README.md) ·
 
 **Retail / logistics 1D**: EAN-13, EAN-8, UPC-A, UPC-E (with EAN-2/EAN-5 supplemental add-ons),
 Code 128 (auto A/B/C), Code 39, Code 93, Codabar, Interleaved 2 of 5, ITF-14, MSI, Pharmacode,
-Pharmacode Two-Track, Code 11, Industrial 2 of 5, Matrix 2 of 5, Code 32, Telepen, GS1-128,
+Pharmacode Two-Track, Code 11, Industrial 2 of 5, Matrix 2 of 5, IATA 2 of 5, Code 32, Telepen, GS1-128,
 GS1-128 Composite (CC-A, CC-B, CC-C).
 
 **Document scanning**: TWAIN / Kodak PATCH Code (Patch 1, 2, 3, 4, 6 and T).
@@ -70,7 +74,7 @@ Mail (OneCode), Australia Post 4-State, Japan Post 4-state (Kasutama), USPS FIM 
 All matrix encoders implement Reed-Solomon error correction, placement and masking in Rust and are
 verified against golden module matrices.
 
-The exact identifiers for all 60 symbologies (canonical JSON/CLI names, Rust `SymbologyId`
+The exact identifiers for all 61 symbologies (canonical JSON/CLI names, Rust `SymbologyId`
 variants and `SYMBOLGEN_SYMBOLOGY_*` C macros) are listed in
 [docs/api/symbologies.md](docs/api/symbologies.md). MRZ is a structured payload profile rather than
 a symbology: `build_payload("mrz", fields)` (Rust), `payload_build` (WASM), `symbolgen payload
@@ -156,52 +160,57 @@ std::fs::write("label.png", label.png()?)?;   // RGBA raster page
 (`template_catalog`, `template_png`, `template_meta`, `mark_catalog`, `mark_png`, `mark_meta`,
 `art_qr_png`, `art_qr_meta`).
 
-The JavaScript API recommended for new code is the native ESM wrapper in `sdks/web/`:
+The JavaScript API recommended for new code is the native ESM wrapper in `sdks/web/`, published to
+npm as the `symbolgen` package. It works in browsers and Node.js from the same wasm binaries:
 
 ```js
-import { SymbolGen } from './vendor/symbolgen/symbolgen.mjs';
+import { SymbolGen } from 'symbolgen';
 
-const sg = await SymbolGen.init({ wasmUrl: './vendor/symbolgen/symbolgen_bg.wasm' });
+const sg = await SymbolGen.init(); // Browser: fetches symbolgen_bg.wasm; Node.js: reads it from disk
 const png = sg.toPng({ symbology: 'qrcode', text: 'HELLO', scale: 8 }); // Uint8Array
 const svg = sg.toSvg({ symbology: 'gs1-128', text: '(01)09501101530003(10)L0001', includetext: true });
 ```
 
+Without a bundler, import `symbolgen.mjs` directly and pass `wasmUrl` to `SymbolGen.init(...)`:
+
+```js
+import { SymbolGen } from './vendor/symbolgen/symbolgen.mjs';
+const sg = await SymbolGen.init({ wasmUrl: './vendor/symbolgen/symbolgen_bg.wasm' });
+```
+
 `sdks/web/` contains:
 
-- `symbolgen.mjs`: **recommended** high-level ESM API (`SymbolGen.init()`, `sg.encode(...)`,
-  `sg.toPng(...)`, `sg.toSvg(...)`, `sg.toRgba(...)`, `sg.matrix(...)`, payload helpers,
-  `sg.renderTemplate(...)`, `sg.renderMark(...)`, `sg.renderArtQr(...)`).
+- `symbolgen.mjs` / `symbolgen.node.mjs`: **recommended** high-level ESM API for browsers and
+  Node.js (`SymbolGen.init()`, `sg.encode(...)`, `sg.toPng(...)`, `sg.toSvg(...)`, `sg.toRgba(...)`,
+  `sg.matrix(...)`, payload helpers, `sg.renderTemplate(...)`, `sg.renderMark(...)`,
+  `sg.renderArtQr(...)`), plus `symbolgen.d.mts` TypeScript declarations.
 - `symbolgen.js` + `symbolgen_bg.wasm` (+ `.d.ts` files): `wasm-bindgen --target web` ES module build
   with the low-level exports.
 - `symbolgen-global.js` + `symbolgen_glue.js`: classic-script API exposing the synchronous global
   `SymbolGen` object for pages without a module loader.
-- `symbolgen-synth-global.js` + `symbolgen_synth_glue.js` + `symbolgen_synth_bg.wasm`: the
-  dedicated dataset engine exposing the asynchronous `window.SymbolGenSynth` API
-  (`openBarcodeSession`, `openMrzSession`, `taxStampRender`). It is loaded on demand so encoding
-  pages keep the smaller base bundle.
+- `symbolgen-synth.mjs` / `symbolgen-synth.node.mjs`: ESM dataset API (`SymbolGenSynth`) for
+  browsers and Node.js; `symbolgen-synth-global.js` + `symbolgen_synth_glue.js` +
+  `symbolgen_synth_bg.wasm` provide the classic `window.SymbolGenSynth` API
+  (`openBarcodeSession`, `openMrzSession`, `taxStampRender`). The heavy synth module is loaded on
+  demand so encoding pages keep the smaller base bundle.
+- `package.json` / `README.md`: npm manifest (`browser`/`node` export conditions, `files` list,
+  high-level type declarations) and package readme.
 
-See [docs/platforms/web.md](docs/platforms/web.md) for the full API, hosting and CSP notes.
+See [docs/platforms/web.md](docs/platforms/web.md) for the full API, hosting, CSP and npm publishing
+notes.
 
-Build and regenerate the browser bundle:
+Build the WebAssembly bindings and assemble the publishable npm package in `dist/npm`:
 
 ```bash
-cargo build -p symbolgen-wasm --target wasm32-unknown-unknown --profile wasm
-wasm-bindgen --target web --out-dir sdks/web --out-name symbolgen \
-  target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
-wasm-bindgen --target no-modules --out-dir /tmp/nm --out-name symbolgen \
-  target/wasm32-unknown-unknown/wasm/symbolgen_wasm.wasm
-cp /tmp/nm/symbolgen.js sdks/web/symbolgen_glue.js
-
-# Dedicated synth module (dataset sessions, MRZ datasets, tax-stamp scenes)
-cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --profile wasm
-wasm-bindgen --target no-modules --out-dir /tmp/nm-synth --out-name symbolgen_synth \
-  target/wasm32-unknown-unknown/wasm/symbolgen_synth_wasm.wasm
-cp /tmp/nm-synth/symbolgen_synth.js sdks/web/symbolgen_synth_glue.js
-cp /tmp/nm-synth/symbolgen_synth_bg.wasm sdks/web/symbolgen_synth_bg.wasm
+python tools/build_npm.py            # cargo build + wasm-bindgen (web + no-modules) + assemble
+node tools/npm_smoke.mjs dist/npm    # optional: pack, temp-install and run the Node smoke test
+cd dist/npm && npm publish           # after npm login
 ```
 
-The `--target web` and `--target no-modules` bindings must use the same `--out-name` so their
-import module name (`./symbolgen_bg.js`) matches the shared `symbolgen_bg.wasm` binary.
+`python tools/build_npm.py --skip-build` reassembles `dist/npm` from the existing `sdks/web`
+artifacts. The `--target web` and `--target no-modules` bindings must use the same `--out-name` so
+their import module name (`./symbolgen_bg.js` / `./symbolgen_synth_bg.js`) matches the shared wasm
+binaries.
 
 ## Structured payloads
 

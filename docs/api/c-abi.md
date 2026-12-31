@@ -60,8 +60,8 @@ alpha last). The renderer produces an opaque white background by default.
 
 | Function | Result |
 | --- | --- |
-| `char *symbolgen_version(void)` | Library version string, for example `"0.3.0"`. |
-| `char *symbolgen_list_symbologies(void)` | JSON array of the 60 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
+| `char *symbolgen_version(void)` | Library version string, for example `"0.4.0"`. |
+| `char *symbolgen_list_symbologies(void)` | JSON array of the 61 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
 | `SYMBOLGEN_SYMBOLOGY_*` macros | One string-constant macro per canonical symbology name in `symbolgen.h` (`SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"`, `SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"`, ...), plus `SYMBOLGEN_SYMBOLOGY_COUNT`; see [symbologies.md](symbologies.md#the-60-symbologies). |
 | `char *symbolgen_payload_profiles(void)` | JSON array of the 12 payload profiles with `id`, `description` and suggested `symbologies`. |
 | `char *symbolgen_template_catalog(void)` | JSON array of document templates `{ id, description }`. |
@@ -149,7 +149,8 @@ A request is a single flat object mixing encoding options, render options and tw
 | Key | Meaning |
 | --- | --- |
 | `symbology` | Symbology name (for example `qrcode`, `code128`, `gs1datamatrix`, `gs1-128composite`). |
-| `text` | Text or payload to encode. GS1-128 and GS1 Data Matrix accept `(AI)` element strings; use `\u001d` for FNC1 separators in variable-length data. |
+| `text` | Text or payload to encode. GS1-128 and GS1 Data Matrix accept `(AI)` element strings; use `\u001d` for FNC1 separators in variable-length data. May be omitted (or empty) when a non-empty `bytes` array is supplied. |
+| `bytes` | Array of byte values `0..255` for raw QR byte-mode payloads (for example animated-QR chunks). When non-empty, `qrcode` emits one byte-mode segment containing these bytes verbatim and ignores `text`; `version`, `ecLevel`, `mask` and `structuredAppend` still apply. Only `qrcode` supports it (`gs1qrcode`, Micro QR and other symbologies reject it). |
 
 Every other key is matched against `EncodeOptions` and `RenderOptions` (camelCase names).
 Frequently used options:

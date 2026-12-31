@@ -24,6 +24,14 @@ Third-party notices
    reference to BWIPP / bwip-js.
    The full MIT license text is included in LICENSES/BWIPP-MIT.txt.
 
+2. OCR-B font outlines (SIL Open Font License 1.1, Reserved Font Name OCR-B)
+   Copyright (c) 2019, Raisty (https://github.com/raisty/OCR-B)
+   The OCR-B glyph outlines used for MRZ rendering (`crates/symbolgen-render/src/mrz_ocrb.rs`)
+   are derived from the OCR-B font by Raisty. They are embedded as drawing operations and
+   distributed under the SIL Open Font License 1.1. The full license text is included in
+   LICENSES/OCR-B-OFL.txt. This project's embedded outline data is a modified representation
+   and is not distributed under the OCR-B Reserved Font Name.
+
 Normative standards tables (ISO/IEC 15417, 15420, 15438, 16022, 18004, 24724,
 ISO/IEC 15424 AIM symbology identifiers, ISO 3166 / ICAO Doc 9303, AAMVA DL/ID
 Card Design Standard, IATA Resolution 792, EMVCo QR Code Specification) are

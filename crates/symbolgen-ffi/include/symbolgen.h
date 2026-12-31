@@ -330,6 +330,7 @@ char *symbolgen_synth_taxstamp_render(const char *request_json,
 #define SYMBOLGEN_SYMBOLOGY_CODE11 "code11"
 #define SYMBOLGEN_SYMBOLOGY_INDUSTRIAL2OF5 "industrial2of5"
 #define SYMBOLGEN_SYMBOLOGY_MATRIX2OF5 "matrix2of5"
+#define SYMBOLGEN_SYMBOLOGY_IATA2OF5 "iata2of5"
 #define SYMBOLGEN_SYMBOLOGY_CODE32 "code32"
 #define SYMBOLGEN_SYMBOLOGY_POSTNET "postnet"
 #define SYMBOLGEN_SYMBOLOGY_PLANET "planet"
@@ -347,5 +348,5 @@ char *symbolgen_synth_taxstamp_render(const char *request_json,
 #define SYMBOLGEN_SYMBOLOGY_PHARMACODE2 "pharmacode2"
 #define SYMBOLGEN_SYMBOLOGY_EAN2 "ean2"
 #define SYMBOLGEN_SYMBOLOGY_EAN5 "ean5"
-#define SYMBOLGEN_SYMBOLOGY_COUNT 60
+#define SYMBOLGEN_SYMBOLOGY_COUNT 61
 #endif  /* SYMBOLGEN_H */

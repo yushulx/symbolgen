@@ -37,18 +37,24 @@ from pathlib import Path
 FIXED_ZIP_TIME = (2020, 1, 1, 0, 0, 0)
 FIXED_EPOCH = 0
 
-COMMON_FILES = ("README.md", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "LICENSES/BWIPP-MIT.txt")
+COMMON_FILES = ("README.md", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "LICENSES/BWIPP-MIT.txt", "LICENSES/OCR-B-OFL.txt")
 WEB_FILES = (
     "symbolgen.js",
     "symbolgen_bg.wasm",
     "symbolgen.mjs",
+    "symbolgen.node.mjs",
     "symbolgen-global.js",
     "symbolgen_glue.js",
     "symbolgen.d.ts",
+    "symbolgen.d.mts",
     "symbolgen_bg.wasm.d.ts",
     "symbolgen_synth_bg.wasm",
+    "symbolgen_synth.js",
     "symbolgen_synth_glue.js",
+    "symbolgen-synth.mjs",
+    "symbolgen-synth.node.mjs",
     "symbolgen-synth-global.js",
+    "symbolgen-synth.d.mts",
     "symbolgen_synth.d.ts",
     "symbolgen_synth_bg.wasm.d.ts",
     "package.json",

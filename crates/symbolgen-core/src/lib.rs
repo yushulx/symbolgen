@@ -31,6 +31,15 @@ pub fn encode_with_options(
     opts: &EncodeOptions,
 ) -> EncodeResult<Symbol> {
     use encoders::{aztec, datamatrix, linear, pdf417, qr};
+    if opts.bytes.as_ref().is_some_and(|b| !b.is_empty())
+        && (symbology != SymbologyId::QrCode || opts.format.as_deref() == Some("micro"))
+    {
+        return Err(EncodeError::param(
+            "bytes",
+            symbology.name().to_string(),
+            "the bytes option is only supported for qrcode",
+        ));
+    }
     match symbology {
         SymbologyId::MicroQrCode => encoders::microqr::encode_microqr_symbol(symbology, text, opts),
         SymbologyId::QrCode | SymbologyId::Gs1QrCode | SymbologyId::Gs1QrDigitalLink => {
@@ -104,7 +113,7 @@ pub fn encode_with_options(
             encoders::databar_expanded::encode_databar_expanded_symbol(symbology, text, opts)
         }
         SymbologyId::Code11 => encoders::extra_1d::encode_code11(text, opts),
-        SymbologyId::Industrial2Of5 | SymbologyId::Matrix2Of5 => {
+        SymbologyId::Industrial2Of5 | SymbologyId::Iata2Of5 | SymbologyId::Matrix2Of5 => {
             encoders::extra_1d::encode_code25_variant(symbology, text, opts)
         }
         SymbologyId::Code32 => encoders::extra_1d::encode_code32(text, opts),

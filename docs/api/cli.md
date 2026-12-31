@@ -260,7 +260,7 @@ Prints the non-barcode mark catalog (`id` and `description`) as pretty-printed J
 
 ## `symbolgen symbologies`
 
-Prints the 60 supported symbology names, one per line:
+Prints the 61 supported symbology names, one per line:
 
 ```text
 qrcode

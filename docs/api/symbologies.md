@@ -2,7 +2,7 @@
 
 SymbolGen generates two related kinds of things:
 
-1. **Barcode / symbol symbols** — the 60 symbologies listed below, identified by a canonical
+1. **Barcode / symbol symbols** — the 61 symbologies listed below, identified by a canonical
    name such as `qrcode`, `gs1-128` or `patch`. The same name is used in Rust
    (`SymbologyId`), JSON requests (`"symbology"`), the CLI (`--symbology`) and WebAssembly.
 2. **Structured documents and payloads** — the 12 payload profiles such as `mrz`, `aamva`,
@@ -14,7 +14,7 @@ SymbolGen generates two related kinds of things:
 | Where | Constant / definition |
 | --- | --- |
 | Rust | `symbolgen::SymbologyId` (re-exported from `symbolgen-core`), variants in the table below |
-| C ABI | `SYMBOLGEN_SYMBOLOGY_*` macros in `crates/symbolgen-ffi/include/symbolgen.h`, plus `SYMBOLGEN_SYMBOLOGY_COUNT` (60) and `symbolgen_list_symbologies()` |
+| C ABI | `SYMBOLGEN_SYMBOLOGY_*` macros in `crates/symbolgen-ffi/include/symbolgen.h`, plus `SYMBOLGEN_SYMBOLOGY_COUNT` (61) and `symbolgen_list_symbologies()` |
 | WebAssembly | `list_symbologies()` / `listSymbologies()` returns the canonical-name array |
 | JSON / CLI | the canonical-name string, for example `{"symbology":"qrcode"}` or `--symbology patch` |
 
@@ -28,11 +28,11 @@ char *png_json = symbolgen_encode_json(
     "{\"symbology\":\"" SYMBOLGEN_SYMBOLOGY_QRCODE "\",\"text\":\"HELLO\",\"scale\":8}");
 ```
 
-### The 60 symbologies
+### The 61 symbologies
 
 | Canonical name | Rust `SymbologyId` | C macro | Category | Notes |
 | --- | --- | --- | --- | --- |
-| `qrcode` | `QrCode` | `SYMBOLGEN_SYMBOLOGY_QRCODE` | 2D matrix | QR Code Model 2, versions 1–40; option `ecLevel` (`L`/`M`/`Q`/`H`), `version`, `mask` |
+| `qrcode` | `QrCode` | `SYMBOLGEN_SYMBOLOGY_QRCODE` | 2D matrix | QR Code Model 2, versions 1–40; option `ecLevel` (`L`/`M`/`Q`/`H`), `version`, `mask`, and `bytes` (raw byte payload encoded verbatim in byte mode; `text` may then be omitted) |
 | `gs1qrcode` | `Gs1QrCode` | `SYMBOLGEN_SYMBOLOGY_GS1QRCODE` | 2D GS1 | GS1 QR Code (FNC1 in first position) |
 | `gs1dlqrcode` | `Gs1QrDigitalLink` | `SYMBOLGEN_SYMBOLOGY_GS1DLQRCODE` | 2D GS1 | GS1 Digital Link URI in QR Code |
 | `microqrcode` | `MicroQrCode` | `SYMBOLGEN_SYMBOLOGY_MICROQRCODE` | 2D matrix | Micro QR Code M1–M4 |
@@ -75,6 +75,7 @@ char *png_json = symbolgen_encode_json(
 | `code11` | `Code11` | `SYMBOLGEN_SYMBOLOGY_CODE11` | Specialized 1D | Code 11 (USD-8) |
 | `industrial2of5` | `Industrial2Of5` | `SYMBOLGEN_SYMBOLOGY_INDUSTRIAL2OF5` | General 1D | Industrial (Standard) 2 of 5 |
 | `matrix2of5` | `Matrix2Of5` | `SYMBOLGEN_SYMBOLOGY_MATRIX2OF5` | General 1D | Matrix 2 of 5 |
+| `iata2of5` | `Iata2Of5` | `SYMBOLGEN_SYMBOLOGY_IATA2OF5` | General 1D | IATA 2 of 5 (alias `iata`); Industrial 2 of 5 digit patterns with IATA start `(1111)` and stop `(311)` patterns, digits only |
 | `code32` | `Code32` | `SYMBOLGEN_SYMBOLOGY_CODE32` | Specialized 1D | Italian Code 32 pharmacode |
 | `postnet` | `Postnet` | `SYMBOLGEN_SYMBOLOGY_POSTNET` | Postal 4-state | USPS POSTNET |
 | `planet` | `Planet` | `SYMBOLGEN_SYMBOLOGY_PLANET` | Postal 4-state | USPS PLANET |

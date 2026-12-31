@@ -1,7 +1,7 @@
 {
   "name": "symbolgen",
-  "version": "0.3.0",
-  "description": "Pure-Rust barcode, MRZ and machine-readable mark generator compiled to WebAssembly (SymbolGen)",
+  "version": "0.4.0",
+  "description": "Pure-Rust barcode, QR, MRZ and machine-readable mark generator compiled to WebAssembly (browser and Node.js)",
   "license": "MIT OR Apache-2.0",
   "homepage": "https://github.com/yushulx/symbolgen#readme",
   "repository": {
@@ -21,42 +21,75 @@
     "aamva",
     "emv",
     "wasm",
+    "webassembly",
+    "nodejs",
     "symbolgen"
   ],
   "type": "module",
   "main": "./symbolgen.mjs",
   "module": "./symbolgen.mjs",
-  "types": "./symbolgen.d.ts",
+  "types": "./symbolgen.d.mts",
   "exports": {
     ".": {
-      "types": "./symbolgen.d.ts",
+      "node": {
+        "types": "./symbolgen.d.mts",
+        "import": "./symbolgen.node.mjs",
+        "default": "./symbolgen.node.mjs"
+      },
+      "types": "./symbolgen.d.mts",
       "import": "./symbolgen.mjs",
       "default": "./symbolgen.mjs"
     },
     "./wasm": {
       "types": "./symbolgen.d.ts",
-      "import": "./symbolgen.js"
+      "import": "./symbolgen.js",
+      "default": "./symbolgen.js"
     },
     "./global": "./symbolgen-global.js",
-    "./synth": "./symbolgen-synth-global.js",
+    "./synth": {
+      "node": {
+        "types": "./symbolgen-synth.d.mts",
+        "import": "./symbolgen-synth.node.mjs",
+        "default": "./symbolgen-synth.node.mjs"
+      },
+      "types": "./symbolgen-synth.d.mts",
+      "import": "./symbolgen-synth.mjs",
+      "default": "./symbolgen-synth.mjs"
+    },
+    "./synth-global": "./symbolgen-synth-global.js",
     "./symbolgen_bg.wasm": "./symbolgen_bg.wasm",
     "./symbolgen_synth_bg.wasm": "./symbolgen_synth_bg.wasm",
     "./package.json": "./package.json"
   },
   "files": [
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "NOTICE",
+    "LICENSES/BWIPP-MIT.txt",
+    "LICENSES/OCR-B-OFL.txt",
     "symbolgen.js",
     "symbolgen.mjs",
+    "symbolgen.node.mjs",
     "symbolgen-global.js",
     "symbolgen_glue.js",
     "symbolgen.d.ts",
+    "symbolgen.d.mts",
     "symbolgen_bg.wasm",
     "symbolgen_bg.wasm.d.ts",
+    "symbolgen-synth.mjs",
+    "symbolgen-synth.node.mjs",
     "symbolgen-synth-global.js",
+    "symbolgen-synth.d.mts",
+    "symbolgen_synth.js",
     "symbolgen_synth_glue.js",
     "symbolgen_synth.d.ts",
     "symbolgen_synth_bg.wasm",
     "symbolgen_synth_bg.wasm.d.ts"
   ],
+  "engines": {
+    "node": ">=18"
+  },
   "sideEffects": [
     "./symbolgen-global.js",
     "./symbolgen-synth-global.js",

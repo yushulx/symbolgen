@@ -29,7 +29,7 @@ try {
   assert(/^\d+\.\d+\.\d+/.test(version), `unexpected version ${version}`);
 
   const symbologies = JSON.parse(wasm.list_symbologies());
-  assert(Array.isArray(symbologies) && symbologies.length === 60, 'expected 60 symbologies');
+  assert(Array.isArray(symbologies) && symbologies.length === 61, 'expected 61 symbologies');
   assert(symbologies.includes('patch') && symbologies.includes('qrcode'), 'missing patch/qrcode');
   for (const name of ['rmqr', 'hanxin', 'gridmatrix', 'mailmark', 'japanpost', 'fim', 'telepen', 'pharmacode2', 'ean2', 'ean5']) {
     assert(symbologies.includes(name), `missing ${name}`);

@@ -224,17 +224,88 @@ impl Doc {
         size_mm: f64,
         color: [u8; 3],
         align: TextAlign,
-        _bold: bool,
+        bold: bool,
     ) {
         let scale = (size_mm * self.ppm / 7.0).max(0.5);
         let px = x * self.ppm;
         let py = y_top * self.ppm;
         let rgba = [color[0], color[1], color[2], 255];
-        match align {
-            TextAlign::Left => self.canvas.draw_text(px, py, text, scale, rgba),
-            TextAlign::Center => self.canvas.draw_text_centered(px, py, text, scale, rgba),
-            TextAlign::Right => self.canvas.draw_text_right(px, py, text, scale, rgba),
+        // The built-in 5x7 font has a single stroke weight; a small sub-pixel offset
+        // gives bold text a heavier weight without changing the metrics.
+        let offsets: [f64; 2] = [0.0, if bold { scale * 0.22 } else { 0.0 }];
+        for (index, dx) in offsets.iter().enumerate() {
+            if index == 1 && !bold {
+                break;
+            }
+            let x0 = px + dx;
+            match align {
+                TextAlign::Left => self.canvas.draw_text(x0, py, text, scale, rgba),
+                TextAlign::Center => self.canvas.draw_text_centered(x0, py, text, scale, rgba),
+                TextAlign::Right => self.canvas.draw_text_right(x0, py, text, scale, rgba),
+            }
         }
+    }
+
+    /// Width of `text` in millimetres at the given font size.
+    pub(crate) fn text_width(&self, text: &str, size_mm: f64) -> f64 {
+        if text.is_empty() {
+            return 0.0;
+        }
+        let scale = (size_mm * self.ppm / 7.0).max(0.5);
+        Canvas::text_width(text, scale) / self.ppm
+    }
+
+    /// Returns the font size to use so that `text` fits inside `max_width_mm`.
+    pub(crate) fn fit_size(&self, text: &str, preferred_mm: f64, max_width_mm: f64) -> f64 {
+        if text.is_empty() || max_width_mm <= 0.0 {
+            return preferred_mm;
+        }
+        let width = self.text_width(text, preferred_mm);
+        if width > max_width_mm && width > 0.0 {
+            (preferred_mm * max_width_mm / width).max(0.8)
+        } else {
+            preferred_mm
+        }
+    }
+
+    /// Draws text scaled down if needed to fit `max_width_mm`; returns the font size used.
+    pub(crate) fn text_fit(
+        &mut self,
+        x: f64,
+        y_top: f64,
+        text: &str,
+        size_mm: f64,
+        color: [u8; 3],
+        align: TextAlign,
+        max_width_mm: f64,
+        bold: bool,
+    ) -> f64 {
+        let size = self.fit_size(text, size_mm, max_width_mm);
+        self.text(x, y_top, text, size, color, align, bold);
+        size
+    }
+
+    /// Wraps `text` into lines no wider than `max_width_mm` at `size_mm`.
+    pub(crate) fn wrap_text(&self, text: &str, size_mm: f64, max_width_mm: f64) -> Vec<String> {
+        let mut out = Vec::new();
+        for raw in text.lines() {
+            let mut line = String::new();
+            for word in raw.split_whitespace() {
+                let candidate = if line.is_empty() {
+                    word.to_string()
+                } else {
+                    format!("{line} {word}")
+                };
+                if !line.is_empty() && self.text_width(&candidate, size_mm) > max_width_mm {
+                    out.push(std::mem::take(&mut line));
+                    line = word.to_string();
+                } else {
+                    line = candidate;
+                }
+            }
+            out.push(line);
+        }
+        out
     }
 
     pub(crate) fn rotated_text(
@@ -288,7 +359,8 @@ impl Doc {
         )
     }
 
-    /// Draws a linear symbol stretched to `height_mm` with a module width that fits `max_width_mm`.
+    /// Draws a linear symbol stretched to `height_mm`; horizontal quiet zones are
+    /// reserved inside `max_width_mm`. Bars start exactly at `y`.
     pub(crate) fn linear_symbol(
         &mut self,
         symbol: &Symbol,
@@ -306,14 +378,14 @@ impl Doc {
             if modules[col as usize] != 0 {
                 self.rect(
                     x + (col as f64 + qz) * module_mm,
-                    y + qz * module_mm,
+                    y,
                     module_mm,
                     height_mm,
                     color,
                 );
             }
         }
-        (max_width_mm, height_mm + 2.0 * qz * module_mm)
+        (max_width_mm, height_mm)
     }
 
     pub(crate) fn mrz_lines(
@@ -332,19 +404,20 @@ impl Doc {
             [color[0], color[1], color[2], 255],
             [0, 0, 0, 0],
         )?;
-        // Blit only dark pixels so the band background shows through.
+        // Blit the glyph coverage so the band background shows through and edges stay smooth.
         let src = &block.image;
         for py in 0..src.height {
             for px in 0..src.width {
                 let idx = ((py * src.width + px) * 4) as usize;
-                if src.data[idx + 3] > 0 {
+                let coverage = src.data[idx + 3] as f64 / 255.0;
+                if coverage > 0.0 {
                     let tx = x * self.ppm + px as f64;
                     let ty = y * self.ppm + py as f64;
                     self.canvas.blend(
                         tx.floor() as i32,
                         ty.floor() as i32,
                         [color[0], color[1], color[2], 255],
-                        1.0,
+                        coverage,
                     );
                 }
             }
@@ -353,13 +426,14 @@ impl Doc {
     }
 
     pub(crate) fn watermark(&mut self, text: &str, color: [u8; 3]) {
-        let step_x = self.width_mm * 0.42;
-        let step_y = self.height_mm * 0.32;
-        let mut y = self.height_mm * 0.16;
-        while y < self.height_mm + step_y * 0.5 {
-            let mut x = self.width_mm * 0.18;
-            while x < self.width_mm + step_x * 0.5 {
-                self.rotated_text(x, y, text, 4.2, -0.35, color, true);
+        let size = (self.width_mm.min(self.height_mm) * 0.06).clamp(2.6, 4.6);
+        let step_x = self.width_mm * 0.52;
+        let step_y = self.height_mm * 0.36;
+        let mut y = self.height_mm * 0.22;
+        while y < self.height_mm + step_y * 0.4 {
+            let mut x = self.width_mm * 0.12;
+            while x < self.width_mm + step_x * 0.4 {
+                self.rotated_text(x, y, text, size, -0.32, color, false);
                 x += step_x;
             }
             y += step_y;
@@ -394,7 +468,6 @@ pub(crate) const BLACK: [u8; 3] = [20, 20, 20];
 pub(crate) const INK: [u8; 3] = [16, 16, 16];
 pub(crate) const WHITE: [u8; 3] = [255, 255, 255];
 pub(crate) const GRAY: [u8; 3] = [110, 110, 110];
-pub(crate) const SPECIMEN: [u8; 3] = [205, 190, 190];
 pub(crate) const HEADER: [u8; 3] = [32, 54, 82];
 
 fn render_bare_symbol(
@@ -507,6 +580,64 @@ fn resize_rgba(img: &RgbaImage, width: u32, height: u32) -> RgbaImage {
     }
 }
 
+fn format_date_display(raw: &str) -> String {
+    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() == 8 {
+        let year_first = digits[0..4]
+            .parse::<u32>()
+            .map(|v| (1900..=2099).contains(&v))
+            .unwrap_or(false);
+        let year_last = digits[4..8]
+            .parse::<u32>()
+            .map(|v| (1900..=2099).contains(&v))
+            .unwrap_or(false);
+        if year_first {
+            return format!("{}-{}-{}", &digits[0..4], &digits[4..6], &digits[6..8]);
+        }
+        if year_last {
+            return format!("{}-{}-{}", &digits[4..8], &digits[0..2], &digits[2..4]);
+        }
+    }
+    raw.to_string()
+}
+
+/// Draws a barcode inside a box, adapting to 2D matrices, wide stacked symbols and linear codes.
+fn draw_symbol_in_box(doc: &mut Doc, symbol: &Symbol, x: f64, y: f64, w: f64, h: f64) {
+    let (cw, ch, _) = symbol.core_matrix();
+    let qz = symbol.meta.quiet_zone as f64;
+    if ch > 1 {
+        let aspect = cw as f64 / ch as f64;
+        if aspect >= 2.5 {
+            // Wide stacked symbol (for example PDF417): keep the module width readable
+            // and give rows a taller pitch so the code fills the box height.
+            let module_mm = w / (cw as f64 + 2.0 * qz);
+            let usable_h = (h - 2.0 * qz * module_mm).max(1.0);
+            let row_mm = (usable_h / ch as f64).clamp(0.45, 3.0);
+            let drawn_h = ch as f64 * row_mm + 2.0 * qz * module_mm;
+            let top = y + ((h - drawn_h) / 2.0).max(0.0);
+            let drawn_w = (cw as f64 + 2.0 * qz) * module_mm;
+            doc.rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, WHITE);
+            doc.symbol_rows(symbol, x + (w - drawn_w) / 2.0, top, module_mm, row_mm, INK);
+        } else {
+            let module_mm = (w / (cw as f64 + 2.0 * qz)).min(h / (ch as f64 + 2.0 * qz));
+            let drawn_w = (cw as f64 + 2.0 * qz) * module_mm;
+            let drawn_h = (ch as f64 + 2.0 * qz) * module_mm;
+            doc.rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, WHITE);
+            doc.symbol(
+                symbol,
+                x + (w - drawn_w) / 2.0,
+                y + (h - drawn_h) / 2.0,
+                module_mm,
+                INK,
+            );
+        }
+    } else {
+        let bar_h = h.clamp(4.0, 18.0);
+        doc.rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, WHITE);
+        doc.linear_symbol(symbol, x, y + (h - bar_h) / 2.0, w, bar_h, INK);
+    }
+}
+
 fn render_product_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     let width = num_or(fields, "widthMm", 60.0);
     let height = num_or(fields, "heightMm", 40.0);
@@ -517,47 +648,85 @@ fn render_product_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, Stri
     let text = str_or(fields, "text", "5901234123457");
     let symbol = encode_one(&symbology, &text, fields.get("options"))?;
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
-    doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.3, BLACK);
-    doc.text(4.0, 4.0, &name, 2.6, INK, TextAlign::Left, true);
+    doc.stroke_rect(1.2, 1.2, width - 2.4, height - 2.4, 0.3, [70, 70, 74]);
+
+    // Product name on its own line so it never collides with the price block.
+    doc.text_fit(
+        4.0,
+        3.8,
+        &name,
+        2.4,
+        INK,
+        TextAlign::Left,
+        width - 8.0,
+        true,
+    );
+    let price_text = format!("{currency} {price}");
+    let price_size = doc.fit_size(&price_text, 4.3, width - 8.0);
     doc.text(
         width - 4.0,
-        3.4,
-        &format!("{currency} {price}"),
-        4.4,
+        8.2,
+        &price_text,
+        price_size,
         INK,
         TextAlign::Right,
         true,
     );
-    doc.line(4.0, 10.5, width - 4.0, 10.5, 0.2, BLACK);
-    let (cw, ch, _) = symbol.core_matrix();
-    let qz = symbol.meta.quiet_zone as f64;
-    let avail_w = width - 10.0;
-    let avail_h = height - 20.0;
-    if ch > 1 {
-        let total = (cw as f64 + 2.0 * qz).max(ch as f64 + 2.0 * qz);
-        let module_mm = (avail_w.min(avail_h) / total).min(1.0);
-        let total_w = (cw as f64 + 2.0 * qz) * module_mm;
-        let x = (width - total_w) / 2.0;
-        doc.symbol(&symbol, x, 12.0, module_mm, INK);
+    let divider_y = (8.2 + price_size + 2.4).max(14.5);
+    doc.line(4.0, divider_y, width - 4.0, divider_y, 0.2, [190, 190, 190]);
+
+    let left = 4.0;
+    let avail_w = width - 8.0;
+    let top = divider_y + 2.2;
+    let footer_h = 5.2;
+    let is_matrix = symbol.core_matrix().1 > 1;
+    let hri_h = if is_matrix { 0.0 } else { 3.9 };
+    let avail_h = (height - footer_h - top - hri_h - 1.2).max(4.0);
+    if is_matrix {
+        let (cw, ch, _) = symbol.core_matrix();
+        let qz = symbol.meta.quiet_zone as f64;
+        let total_w = cw as f64 + 2.0 * qz;
+        let total_h = ch as f64 + 2.0 * qz;
+        let module_mm = (avail_w / total_w).min(avail_h / total_h).min(1.2);
+        let drawn_w = total_w * module_mm;
+        let drawn_h = total_h * module_mm;
+        doc.symbol(
+            &symbol,
+            (width - drawn_w) / 2.0,
+            top + (avail_h - drawn_h) / 2.0,
+            module_mm,
+            INK,
+        );
     } else {
-        doc.linear_symbol(&symbol, 5.0, 13.0, avail_w, 15.0, INK);
-        doc.text(
+        let bar_h = avail_h.clamp(6.0, 16.0);
+        doc.linear_symbol(&symbol, left, top, avail_w, bar_h, INK);
+        doc.text_fit(
             width / 2.0,
-            height - 8.0,
+            top + bar_h + 1.2,
             &symbol.meta.hri,
-            2.4,
+            2.2,
             INK,
             TextAlign::Center,
+            avail_w,
             false,
         );
     }
     doc.text(
         4.0,
-        height - 5.5,
+        height - 4.4,
         "SPECIMEN",
-        1.8,
+        1.7,
         GRAY,
         TextAlign::Left,
+        false,
+    );
+    doc.text(
+        width - 4.0,
+        height - 4.2,
+        &symbology.to_ascii_uppercase(),
+        1.4,
+        GRAY,
+        TextAlign::Right,
         false,
     );
     Ok(doc.finish(
@@ -565,7 +734,6 @@ fn render_product_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, Stri
         json!({"name": name, "price": price, "currency": currency, "symbology": symbology, "text": text}),
     ))
 }
-
 fn gs1_elements_to_fnc1(hri: &str) -> Result<String, String> {
     let els = gs1::parse_elements(hri)?;
     Ok(gs1::to_fnc1_string(&els))
@@ -590,93 +758,155 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
         "ACME RECEIVING\n100 WAREHOUSE WAY\nNEW YORK NY 10001",
     );
     let destination = str_or(fields, "destination", "NEW YORK, NY\nHUB 07 / DOCK 12");
-
+    let margin = 6.0;
+    let inner_w = width - 2.0 * margin;
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
-    doc.stroke_rect(2.0, 2.0, width - 4.0, height - 4.0, 0.5, BLACK);
-    doc.rect(2.0, 2.0, width - 4.0, 18.0, HEADER);
+    doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.4, BLACK);
+
+    // Header band.
+    let header_bottom = 18.0;
+    doc.rect(2.0, 2.0, width - 4.0, header_bottom - 2.0, HEADER);
+    let spec_w = doc.text_width("SPECIMEN", 2.3);
     doc.text(
-        6.0,
-        6.0,
-        "GS1-128 SHIPPING LABEL",
-        5.0,
-        WHITE,
-        TextAlign::Left,
-        true,
-    );
-    doc.text(
-        width - 6.0,
-        7.0,
+        width - margin,
+        8.1,
         "SPECIMEN",
-        3.2,
+        2.3,
         [200, 210, 225],
         TextAlign::Right,
         true,
     );
-    doc.text(6.0, 23.0, "TO:", 2.6, GRAY, TextAlign::Left, true);
-    let mut ry = 27.0;
-    for line in recipient.lines() {
-        doc.text(6.0, ry, line, 3.0, INK, TextAlign::Left, true);
-        ry += 5.2;
-    }
-    doc.line(4.0, 46.0, width - 4.0, 46.0, 0.3, BLACK);
+    let title_size = doc.fit_size("GS1-128 SHIPPING LABEL", 4.4, inner_w - spec_w - 4.0);
     doc.text(
-        6.0,
-        49.0,
-        "SSCC / ROUTING",
-        2.2,
-        GRAY,
-        TextAlign::Left,
-        false,
-    );
-    doc.linear_symbol(&top_symbol, 5.0, 53.0, width - 10.0, 22.0, INK);
-    let mut hy = 78.0;
-    for line in top_hri.replace(")(", ")\n(").lines() {
-        let parts = split_hri_groups(line);
-        doc.text(6.0, hy, &parts, 2.8, INK, TextAlign::Left, false);
-        hy += 4.0;
-    }
-    doc.dashed_line(4.0, 92.0, width - 4.0, 92.0, 0.3, 2.0, 1.5, GRAY);
-    doc.text(
-        6.0,
-        96.0,
-        "CONTENTS / TRACEABILITY",
-        2.2,
-        GRAY,
-        TextAlign::Left,
-        false,
-    );
-    doc.linear_symbol(&bottom_symbol, 5.0, 100.0, width - 10.0, 18.0, INK);
-    let mut by = 121.0;
-    let bottom_groups = split_hri_groups(&bottom_hri);
-    for part in bottom_groups.split("  ") {
-        doc.text(6.0, by, part, 2.8, INK, TextAlign::Left, false);
-        by += 3.8;
-    }
-    doc.text(
-        6.0,
-        height - 12.0,
-        &destination.replace('\n', " / "),
-        2.6,
-        INK,
+        margin,
+        header_bottom / 2.0 - title_size / 2.0 + 0.4,
+        "GS1-128 SHIPPING LABEL",
+        title_size,
+        WHITE,
         TextAlign::Left,
         true,
     );
+
+    // Recipient block.
+    doc.text(margin, 23.8, "SHIP TO", 1.8, GRAY, TextAlign::Left, true);
+    let recipient_lines: Vec<String> = recipient
+        .lines()
+        .map(|line| line.trim().to_string())
+        .filter(|line| !line.is_empty())
+        .take(4)
+        .collect();
+    let mut y = 27.4;
+    for line in &recipient_lines {
+        doc.text_fit(margin, y, line, 2.9, INK, TextAlign::Left, inner_w, true);
+        y += 5.2;
+    }
+    let rule1 = (y + 2.0).max(47.0);
+    doc.line(margin, rule1, width - margin, rule1, 0.3, BLACK);
+
+    // SSCC / routing barcode.
+    let label1_y = rule1 + 3.2;
+    doc.text(
+        margin,
+        label1_y,
+        "SSCC / ROUTING",
+        1.8,
+        GRAY,
+        TextAlign::Left,
+        false,
+    );
+    let bar1_y = label1_y + 4.0;
+    let bar1_h = 22.0;
+    doc.linear_symbol(&top_symbol, margin, bar1_y, inner_w, bar1_h, INK);
+    let top_hri_text = split_hri_groups(&top_hri);
+    let hri1_y = bar1_y + bar1_h + 2.4;
+    doc.text_fit(
+        margin,
+        hri1_y,
+        &top_hri_text,
+        2.4,
+        INK,
+        TextAlign::Left,
+        inner_w,
+        false,
+    );
+    let rule2 = (hri1_y + 6.0).max(91.0);
+    doc.dashed_line(margin, rule2, width - margin, rule2, 0.3, 2.0, 1.5, GRAY);
+
+    // Traceability barcode.
+    let label2_y = rule2 + 3.4;
+    doc.text(
+        margin,
+        label2_y,
+        "CONTENTS / TRACEABILITY",
+        1.8,
+        GRAY,
+        TextAlign::Left,
+        false,
+    );
+    let bar2_y = label2_y + 4.0;
+    let bar2_h = 18.0;
+    doc.linear_symbol(&bottom_symbol, margin, bar2_y, inner_w, bar2_h, INK);
+    let bottom_hri_text = split_hri_groups(&bottom_hri);
+    let mut hri_y = bar2_y + bar2_h + 2.4;
+    for line in doc.wrap_text(&bottom_hri_text, 2.4, inner_w) {
+        doc.text_fit(
+            margin,
+            hri_y,
+            &line,
+            2.4,
+            INK,
+            TextAlign::Left,
+            inner_w,
+            false,
+        );
+        hri_y += 4.0;
+    }
+
+    // Destination block at the bottom.
+    let rule3 = (hri_y + 2.4).max(height - 24.0);
+    doc.line(margin, rule3, width - margin, rule3, 0.25, [190, 190, 190]);
+    doc.text(
+        margin,
+        rule3 + 2.8,
+        "DESTINATION",
+        1.7,
+        GRAY,
+        TextAlign::Left,
+        true,
+    );
+    let mut dest_y = rule3 + 6.2;
+    for line in destination
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .take(3)
+    {
+        doc.text_fit(
+            margin,
+            dest_y,
+            &line.to_ascii_uppercase(),
+            2.6,
+            INK,
+            TextAlign::Left,
+            inner_w,
+            true,
+        );
+        dest_y += 4.5;
+    }
     doc.text(
         width / 2.0,
-        height - 6.0,
+        height - 7.0,
         "TEST LABEL - NOT FOR SHIPMENT",
-        1.9,
+        1.8,
         GRAY,
         TextAlign::Center,
         false,
     );
-    doc.watermark("SPECIMEN", SPECIMEN);
     Ok(doc.finish(
         "gs1_shipping_label",
         json!({"sscc": sscc, "top": top_hri, "bottom": bottom_hri, "topHri": top_hri, "bottomHri": bottom_hri}),
     ))
 }
-
 fn split_hri_groups(hri: &str) -> String {
     // Rebuild "(01)123(10)ABC" into readable groups separated by spaces.
     let els = gs1::parse_elements(hri).unwrap_or_default();
@@ -710,92 +940,158 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
     let ean = encode_one("ean13", &ean_text, None).ok();
 
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
-    doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.3, BLACK);
-    doc.rect(1.5, 1.5, width - 3.0, 6.5, HEADER);
-    doc.text(
-        3.5,
-        2.7,
-        "GS1 SUNRISE 2027",
-        2.4,
-        WHITE,
-        TextAlign::Left,
-        true,
-    );
+    doc.stroke_rect(1.2, 1.2, width - 2.4, height - 2.4, 0.3, BLACK);
+    let header_bottom = 8.2;
+    doc.rect(1.2, 1.2, width - 2.4, header_bottom - 1.2, HEADER);
+    let spec_w = doc.text_width("SPECIMEN", 1.9);
     doc.text(
         width - 3.5,
-        2.7,
+        3.8,
         "SPECIMEN",
-        2.0,
+        1.9,
         [200, 210, 225],
         TextAlign::Right,
         true,
     );
-    doc.text(4.0, 10.0, &name, 2.4, INK, TextAlign::Left, true);
+    let title_size = doc.fit_size("GS1 SUNRISE 2027", 2.4, width - 8.0 - spec_w - 3.0);
+    doc.text(
+        3.5,
+        header_bottom / 2.0 - title_size / 2.0 + 0.25,
+        "GS1 SUNRISE 2027",
+        title_size,
+        WHITE,
+        TextAlign::Left,
+        true,
+    );
+
+    // Name and price row.
+    let price_text = format!("USD {price}");
+    let price_size = doc.fit_size(&price_text, 2.7, width * 0.46);
+    let price_w = doc.text_width(&price_text, price_size);
     doc.text(
         width - 4.0,
-        10.0,
-        &format!("USD {price}"),
-        2.8,
+        10.2,
+        &price_text,
+        price_size,
         INK,
         TextAlign::Right,
         true,
     );
-    let (cw, _ch, _) = dm.core_matrix();
+    doc.text_fit(
+        4.0,
+        10.4,
+        &name,
+        2.25,
+        INK,
+        TextAlign::Left,
+        (width - 8.0 - price_w - 3.0).max(12.0),
+        true,
+    );
+
+    // Left: GS1 DataMatrix.
+    let dm_x = 4.0;
+    let dm_y = 15.2;
+    let dm_w = (width * 0.38).max(18.0);
+    let dm_h = 20.5;
+    let (cw, ch, _) = dm.core_matrix();
     let qz = dm.meta.quiet_zone as f64;
-    let avail = 22.0;
-    let module_mm = (avail / (cw as f64 + 2.0 * qz)).min(0.6);
-    doc.symbol(&dm, 4.0, 15.0, module_mm, INK);
+    let module_mm = (dm_w / (cw as f64 + 2.0 * qz)).min(dm_h / (ch as f64 + 2.0 * qz));
+    let drawn_w = (cw as f64 + 2.0 * qz) * module_mm;
+    let drawn_h = (ch as f64 + 2.0 * qz) * module_mm;
+    doc.rect(dm_x, dm_y, dm_w, dm_h, WHITE);
+    doc.symbol(
+        &dm,
+        dm_x + (dm_w - drawn_w) / 2.0,
+        dm_y + (dm_h - drawn_h) / 2.0,
+        module_mm,
+        INK,
+    );
+    doc.text(
+        dm_x + dm_w / 2.0,
+        dm_y + dm_h + 1.2,
+        "GS1 DataMatrix",
+        1.55,
+        GRAY,
+        TextAlign::Center,
+        false,
+    );
+
+    // Right: EAN-13 plus lot, expiry and serial.
+    let right_x = dm_x + dm_w + 4.0;
+    let right_w = width - 4.0 - right_x;
     if let Some(ean_sym) = &ean {
-        doc.linear_symbol(ean_sym, 36.0, 16.0, width - 40.0, 12.0, INK);
-        doc.text(
-            36.0 + (width - 40.0) / 2.0,
-            30.0,
+        let bar_h = 10.5;
+        doc.linear_symbol(ean_sym, right_x, 15.8, right_w, bar_h, INK);
+        doc.text_fit(
+            right_x + right_w / 2.0,
+            15.8 + bar_h + 1.2,
             &ean_sym.meta.hri,
-            2.2,
+            1.9,
             INK,
             TextAlign::Center,
+            right_w,
             false,
         );
     }
-    doc.text(
-        36.0,
-        35.0,
+    let mut info_y = 30.8;
+    doc.text_fit(
+        right_x,
+        info_y,
         &format!("LOT {lot}"),
-        2.0,
+        1.95,
         INK,
         TextAlign::Left,
+        right_w,
         false,
     );
-    doc.text(
-        36.0,
-        38.5,
-        &format!(
+    info_y += 3.5;
+    let expiry_text = if expiry.len() == 6 {
+        format!(
             "EXP 20{}-{}-{}",
             &expiry[0..2],
             &expiry[2..4],
             &expiry[4..6]
-        ),
-        2.0,
+        )
+    } else {
+        format!("EXP {expiry}")
+    };
+    doc.text_fit(
+        right_x,
+        info_y,
+        &expiry_text,
+        1.95,
         INK,
         TextAlign::Left,
+        right_w,
         false,
     );
-    doc.text(
-        4.0,
-        height - 5.0,
-        &format!("(01){gtin}"),
-        1.7,
+    info_y += 3.5;
+    doc.text_fit(
+        right_x,
+        info_y,
+        &format!("SN {serial}"),
+        1.75,
         GRAY,
         TextAlign::Left,
+        right_w,
         false,
     );
-    doc.watermark("SPECIMEN", SPECIMEN);
+
+    doc.text_fit(
+        4.0,
+        height - 4.4,
+        &format!("(01){gtin}"),
+        1.6,
+        GRAY,
+        TextAlign::Left,
+        width - 8.0,
+        false,
+    );
     Ok(doc.finish(
         "gs1_sunrise_2027",
         json!({"gtin": gtin, "lot": lot, "expiry": expiry, "serial": serial, "hri": hri, "ean13": ean_text}),
     ))
 }
-
 fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     let width = num_or(fields, "widthMm", 100.0);
     let height = num_or(fields, "heightMm", 60.0);
@@ -810,96 +1106,140 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     let fnc1 = gs1_elements_to_fnc1(&hri)?;
     let dm = encode_one("gs1datamatrix", &fnc1, None)?;
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
-    doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.3, BLACK);
-    doc.rect(1.5, 1.5, width - 3.0, 8.0, HEADER);
-    doc.text(4.0, 3.0, "GS1 UDI LABEL", 2.8, WHITE, TextAlign::Left, true);
+    doc.stroke_rect(1.2, 1.2, width - 2.4, height - 2.4, 0.3, BLACK);
+
+    // Header band.
+    let header_bottom = 10.5;
+    doc.rect(1.2, 1.2, width - 2.4, header_bottom - 1.2, HEADER);
+    let spec_w = doc.text_width("SPECIMEN", 2.0);
     doc.text(
         width - 4.0,
-        3.2,
+        4.3,
         "SPECIMEN",
-        2.2,
+        2.0,
         [200, 210, 225],
         TextAlign::Right,
         true,
     );
-    let (cw, _, _) = dm.core_matrix();
-    let qz = dm.meta.quiet_zone as f64;
-    let module_mm = (32.0 / (cw as f64 + 2.0 * qz)).min(0.6);
-    let (sym_w, _) = doc.symbol(&dm, 4.0, 13.0, module_mm, INK);
+    let title_size = doc.fit_size("GS1 UDI LABEL", 2.8, width - 8.0 - spec_w - 3.0);
     doc.text(
-        4.0 + sym_w / 2.0,
-        47.0,
-        "UDI CARRIER: GS1 DataMatrix",
-        1.9,
+        4.0,
+        header_bottom / 2.0 - title_size / 2.0 + 0.3,
+        "GS1 UDI LABEL",
+        title_size,
+        WHITE,
+        TextAlign::Left,
+        true,
+    );
+
+    // Left: DataMatrix carrier in a clean white field.
+    let dm_x = 4.0;
+    let dm_y = 14.0;
+    let dm_w = 32.0;
+    let dm_h = 32.0;
+    let (cw, ch, _) = dm.core_matrix();
+    let qz = dm.meta.quiet_zone as f64;
+    let module_mm = (dm_w / (cw as f64 + 2.0 * qz)).min(dm_h / (ch as f64 + 2.0 * qz));
+    let drawn_w = (cw as f64 + 2.0 * qz) * module_mm;
+    let drawn_h = (ch as f64 + 2.0 * qz) * module_mm;
+    doc.symbol(
+        &dm,
+        dm_x + (dm_w - drawn_w) / 2.0,
+        dm_y + (dm_h - drawn_h) / 2.0,
+        module_mm,
+        INK,
+    );
+    doc.text(
+        dm_x + dm_w / 2.0,
+        dm_y + dm_h + 1.4,
+        "UDI CARRIER: GS1 DATAMATRIX",
+        1.55,
         GRAY,
         TextAlign::Center,
         false,
     );
+
+    // Right: product information.
     let x = 42.0;
-    doc.text(x, 13.0, &device, 3.0, INK, TextAlign::Left, true);
-    doc.text(x, 18.0, &manufacturer, 2.2, INK, TextAlign::Left, false);
-    doc.line(x, 22.5, width - 4.0, 22.5, 0.2, BLACK);
-    doc.text(
+    let right_w = width - 4.0 - x;
+    doc.text_fit(x, 13.8, &device, 2.7, INK, TextAlign::Left, right_w, true);
+    doc.text_fit(
         x,
-        25.0,
+        18.8,
+        &manufacturer,
+        2.0,
+        INK,
+        TextAlign::Left,
+        right_w,
+        false,
+    );
+    doc.line(x, 22.6, width - 4.0, 22.6, 0.2, [150, 150, 154]);
+
+    doc.text_fit(
+        x,
+        25.2,
         &format!("DI (01) {gtin}"),
-        2.3,
+        2.15,
         INK,
         TextAlign::Left,
+        right_w,
         false,
     );
-    doc.text(
+    doc.text_fit(
         x,
-        30.0,
+        29.4,
         &format!("PI (10) {lot}   (17) {expiry}"),
-        2.3,
+        2.15,
         INK,
         TextAlign::Left,
+        right_w,
         false,
     );
-    doc.text(
+    doc.text_fit(
         x,
-        35.0,
+        33.6,
         &format!("PI (11) {production}   (21) {serial}"),
-        2.3,
+        2.15,
         INK,
         TextAlign::Left,
+        right_w,
         false,
     );
-    doc.text(
+    doc.line(x, 38.6, width - 4.0, 38.6, 0.15, [190, 190, 194]);
+    doc.text_fit(
         x,
-        42.0,
-        "Human readable; the DataMatrix carries the FNC1 element string.",
-        1.8,
+        41.4,
+        "FNC1 element string is encoded in the DataMatrix.",
+        1.7,
         GRAY,
         TextAlign::Left,
+        right_w,
         false,
     );
-    doc.text(
+    doc.text_fit(
         x,
-        47.0,
-        &format!("(01){gtin}(10){lot}(17){expiry}"),
-        1.8,
+        44.8,
+        &format!("(01){gtin}(10){lot}(17){expiry}(21){serial}"),
+        1.55,
         GRAY,
         TextAlign::Left,
+        right_w,
         false,
     );
     doc.text(
         width / 2.0,
-        height - 5.0,
+        height - 4.6,
         "TEST LABEL - NOT A REAL UDI RECORD",
-        1.8,
+        1.75,
         GRAY,
         TextAlign::Center,
         false,
     );
-    doc.watermark("SPECIMEN", SPECIMEN);
     Ok(doc.finish(
         "gs1_udi_label",
         json!({"gtin": gtin, "lot": lot, "expiry": expiry, "serial": serial, "hri": hri}),
     ))
 }
-
 fn default_aamva_record() -> Value {
     json!({
         "jurisdiction": "CA", "version": "10", "cardType": "DL",
@@ -926,38 +1266,50 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
         obj.entry("cardType".to_string())
             .or_insert_with(|| json!("DL"));
     }
-    let mut doc = Doc::new(width, height, dpi, [246, 244, 238, 255]);
-    doc.rect(0.0, 0.0, width, 7.0, HEADER);
+    let mut doc = Doc::new(width, height, dpi, [247, 245, 239, 255]);
+    doc.stroke_rect(1.0, 1.0, width - 2.0, height - 2.0, 0.25, [170, 168, 160]);
+    doc.rect(1.0, 1.0, width - 2.0, 7.6, HEADER);
     let state = str_or(&record, "jurisdiction", "CA");
     let state_name = aamva::find_jurisdiction(&state)
         .map(|r| r.1.to_string())
         .unwrap_or_else(|| state.clone());
+    let card_type = str_or(&record, "cardType", "DL").to_ascii_uppercase();
+    let card_label = if card_type == "ID" {
+        "IDENTIFICATION CARD"
+    } else {
+        "DRIVER LICENSE"
+    };
+    let title = format!("{state_name} - {card_label}");
+    let spec_w = doc.text_width("SPECIMEN", 1.9);
+    let title_size = doc.fit_size(&title, 2.3, width - 8.0 - spec_w - 3.0);
     doc.text(
-        3.0,
-        1.6,
-        &format!("{state_name} - DRIVER LICENSE"),
-        2.6,
+        3.2,
+        1.0 + (7.6 - title_size) / 2.0 + 0.15,
+        &title,
+        title_size,
         WHITE,
         TextAlign::Left,
         true,
     );
     doc.text(
-        width - 3.0,
-        1.9,
+        width - 3.2,
+        3.5,
         "SPECIMEN",
-        2.2,
+        1.9,
         [200, 210, 225],
         TextAlign::Right,
         true,
     );
     let mut meta = json!({"side": side, "jurisdiction": state, "cardType": record["cardType"]});
+
     if side == "back" {
-        doc.rect(0.0, 9.0, width, 8.0, [38, 38, 38]);
+        // Decorative magnetic stripe.
+        doc.rect(1.0, 10.0, width - 2.0, 7.5, [38, 38, 38]);
         doc.text(
-            3.0,
-            11.5,
+            3.2,
+            12.4,
             "SPECIMEN MAGNETIC STRIPE (DECORATIVE)",
-            1.9,
+            1.7,
             [190, 190, 190],
             TextAlign::Left,
             false,
@@ -966,110 +1318,233 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
         let pdf417 = encode_one("pdf417", &payload, None)?;
         let (cw, ch, _) = pdf417.core_matrix();
         let qz = pdf417.meta.quiet_zone as f64;
-        let module_mm = ((width - 12.0) / (cw as f64 + 2.0 * qz)).min(0.35);
-        let total_w = (cw as f64 + 2.0 * qz) * module_mm;
-        let row_h = ((height - 28.0) / ch.max(1) as f64).min(2.2);
+        let area_x = 5.0;
+        let area_y = 20.0;
+        let area_w = width - 10.0;
+        let area_h = height - area_y - 11.5;
+        doc.rect(3.6, area_y - 1.2, width - 7.2, area_h + 2.4, WHITE);
+        let module_mm = (area_w / (cw as f64 + 2.0 * qz)).min(0.3);
+        let row_cap = ((area_h - 2.0 * qz * module_mm) / ch.max(1) as f64).max(0.4);
+        let row_mm = row_cap.min(2.0);
+        let drawn_w = (cw as f64 + 2.0 * qz) * module_mm;
+        let drawn_h = ch as f64 * row_mm + 2.0 * qz * module_mm;
         doc.symbol_rows(
             &pdf417,
-            (width - total_w) / 2.0,
-            19.0,
+            area_x + (area_w - drawn_w) / 2.0,
+            area_y + ((area_h - drawn_h) / 2.0).max(0.0),
             module_mm,
-            row_h,
+            row_mm,
             INK,
         );
         doc.text(
             width / 2.0,
-            44.0,
-            "PDF417 - AAMVA v10 DATA BODY (TEST DATA)",
-            1.8,
+            height - 9.0,
+            "PDF417 - AAMVA DATA BODY (TEST DATA)",
+            1.55,
             GRAY,
             TextAlign::Center,
             false,
         );
         doc.text(
-            3.0,
-            48.0,
+            width / 2.0,
+            height - 4.6,
             "NOT A REAL IDENTITY DOCUMENT - SPECIMEN ONLY",
-            1.8,
+            1.55,
             GRAY,
-            TextAlign::Left,
+            TextAlign::Center,
             false,
         );
         meta["aamvaLength"] = json!(payload.len());
-        meta["aamvaVersion"] = json!("10");
+        meta["aamvaVersion"] = json!(str_or(&record, "version", "10"));
         meta["payloadPreview"] = json!(payload.chars().take(80).collect::<String>());
     } else {
-        // Portrait placeholder box.
+        // Portrait placeholder.
         let px = 4.0;
-        let py = 10.0;
-        let pw = 22.0;
-        let ph = 27.0;
-        doc.rect(px, py, pw, ph, [222, 226, 232]);
-        doc.stroke_rect(px, py, pw, ph, 0.25, GRAY);
-        doc.fill_circle(px + pw / 2.0, py + 10.0, 5.0, [150, 158, 170]);
-        doc.fill_ellipse(px + pw / 2.0, py + 26.0, 9.0, 7.5, [150, 158, 170]);
-        let mut y = 10.5;
-        let fields_list = [
-            ("LN", str_or(&record, "lastName", "SAMPLE")),
-            ("FN", str_or(&record, "firstName", "JORDAN")),
-            ("DOB", str_or(&record, "birthDate", "19900102")),
-            ("EXP", str_or(&record, "expiryDate", "20300104")),
-            ("DL", str_or(&record, "licenseNumber", "D12345678")),
-            ("CLASS", str_or(&record, "vehicleClass", "C")),
-            ("SEX", str_or(&record, "sexCode", "F")),
-            ("EYES", str_or(&record, "eyeColor", "BRO")),
-            ("HGT", str_or(&record, "height", "070 in")),
-            (
-                "ADDR",
-                format!(
-                    "{}, {} {}",
-                    str_or(&record, "street", ""),
-                    str_or(&record, "city", ""),
-                    str_or(&record, "postal", "")
-                ),
-            ),
-        ];
-        for (label, value) in fields_list {
-            doc.text(
-                29.0,
-                y,
-                &format!("{label}: {value}"),
-                if label == "ADDR" { 1.9 } else { 2.3 },
-                INK,
-                TextAlign::Left,
-                label == "LN" || label == "FN",
-            );
-            y += if label == "ADDR" { 4.5 } else { 4.2 };
-        }
-        doc.text(
-            4.0,
-            40.0,
-            "Signature: /s/ JORDAN SAMPLE",
-            2.0,
+        let py = 11.2;
+        let pw = 18.0;
+        let ph = 23.0;
+        doc.rect(px, py, pw, ph, [218, 222, 228]);
+        doc.stroke_rect(px, py, pw, ph, 0.2, [120, 125, 132]);
+        doc.fill_circle(px + pw / 2.0, py + 7.4, 4.0, [148, 156, 168]);
+        doc.fill_ellipse(px + pw / 2.0, py + ph - 6.2, 7.4, 5.9, [148, 156, 168]);
+
+        let col_x = 25.0;
+        let col_w = width - 4.0 - col_x;
+        let last = str_or(&record, "lastName", "SAMPLE");
+        let first = str_or(&record, "firstName", "JORDAN");
+        let middle = str_or(&record, "middleName", "");
+        let middle_initial = middle
+            .chars()
+            .next()
+            .map(|c| c.to_string())
+            .unwrap_or_default();
+        let full_name = if middle_initial.is_empty() {
+            format!("{last}, {first}")
+        } else {
+            format!("{last}, {first} {middle_initial}.")
+        };
+        doc.text_fit(
+            col_x,
+            10.6,
+            &full_name,
+            2.6,
             INK,
             TextAlign::Left,
+            col_w,
+            true,
+        );
+
+        let street = str_or(&record, "street", "");
+        let city = str_or(&record, "city", "");
+        let postal = str_or(&record, "postal", "");
+        let addr1 = street.to_ascii_uppercase();
+        let addr2 = format!(
+            "{} {} {}",
+            city.to_ascii_uppercase(),
+            postal,
+            state.to_ascii_uppercase()
+        );
+        if !addr1.is_empty() {
+            doc.text_fit(
+                col_x,
+                15.0,
+                &addr1,
+                1.75,
+                INK,
+                TextAlign::Left,
+                col_w,
+                false,
+            );
+        }
+        doc.text_fit(
+            col_x,
+            17.8,
+            &addr2,
+            1.75,
+            INK,
+            TextAlign::Left,
+            col_w,
             false,
         );
-        doc.line(4.0, 44.5, 42.0, 44.5, 0.2, GRAY);
-        doc.text(
+
+        let left_col_w = 29.0;
+        let right_x = col_x + left_col_w + 1.5;
+        let right_col_w = width - 4.0 - right_x;
+        let license = str_or(&record, "licenseNumber", "D12345678");
+        let class = str_or(&record, "vehicleClass", "C");
+        let sex = str_or(&record, "sexCode", "F");
+        let eyes = str_or(&record, "eyeColor", "BRO");
+        let hair = str_or(&record, "hairColor", "BRO");
+        let height_text = str_or(&record, "height", "070 in");
+        let dob = format_date_display(&str_or(&record, "birthDate", "19900102"));
+        let exp = format_date_display(&str_or(&record, "expiryDate", "20300104"));
+        let issued = format_date_display(&str_or(&record, "issueDate", "20200103"));
+
+        let mut row_y = 22.4;
+        let rows: [(String, String); 3] = [
+            (format!("DOB  {dob}"), format!("EXP  {exp}")),
+            (format!("DL  {license}"), format!("CLASS  {class}")),
+            (
+                format!("SEX  {sex}  EYES  {eyes}"),
+                format!("HT  {height_text}"),
+            ),
+        ];
+        for (left, right) in rows {
+            doc.text_fit(
+                col_x,
+                row_y,
+                &left,
+                1.9,
+                INK,
+                TextAlign::Left,
+                left_col_w,
+                false,
+            );
+            doc.text_fit(
+                right_x,
+                row_y,
+                &right,
+                1.9,
+                INK,
+                TextAlign::Left,
+                right_col_w,
+                false,
+            );
+            row_y += 3.7;
+        }
+        // Hair colour sits under the photo on the left.
+        doc.text_fit(
             4.0,
-            47.5,
-            "NOT A REAL IDENTITY DOCUMENT - SPECIMEN",
-            1.7,
+            36.2,
+            &format!("HAIR  {hair}"),
+            1.65,
             GRAY,
             TextAlign::Left,
+            19.0,
             false,
         );
-        meta["name"] = json!(format!(
-            "{} {}",
-            str_or(&record, "firstName", ""),
-            str_or(&record, "lastName", "")
-        ));
+
+        doc.line(4.0, 39.4, width - 4.0, 39.4, 0.2, [150, 148, 140]);
+        doc.text(4.0, 41.0, "SIGNATURE", 1.3, GRAY, TextAlign::Left, false);
+        doc.text_fit(
+            4.0,
+            43.2,
+            &format!("/S/ {first} {last}"),
+            2.1,
+            INK,
+            TextAlign::Left,
+            44.0,
+            false,
+        );
+        doc.text_fit(
+            4.0,
+            47.3,
+            &format!("ISSUED  {issued}"),
+            1.5,
+            GRAY,
+            TextAlign::Left,
+            42.0,
+            false,
+        );
+
+        // Specimen seal.
+        let cx = width - 13.0;
+        let cy = 43.2;
+        doc.stroke_circle(cx, cy, 6.4, 0.35, [176, 48, 48]);
+        doc.stroke_circle(cx, cy, 5.4, 0.15, [176, 48, 48]);
+        doc.text(
+            cx,
+            cy - 2.6,
+            "SPECIMEN",
+            1.25,
+            [176, 48, 48],
+            TextAlign::Center,
+            true,
+        );
+        doc.text(
+            cx,
+            cy + 0.2,
+            "NOT VALID",
+            1.15,
+            [176, 48, 48],
+            TextAlign::Center,
+            false,
+        );
+
+        doc.text_fit(
+            4.0,
+            height - 4.4,
+            "NOT A REAL IDENTITY DOCUMENT - SPECIMEN",
+            1.45,
+            GRAY,
+            TextAlign::Left,
+            52.0,
+            false,
+        );
+        meta["name"] = json!(format!("{first} {last}"));
     }
-    doc.watermark("SPECIMEN", SPECIMEN);
     Ok(doc.finish("aamva_card", meta))
 }
-
 impl Doc {
     /// Draws a matrix symbol with an independent vertical row pitch (PDF417 row height).
     pub(crate) fn symbol_rows(
@@ -1088,7 +1563,7 @@ impl Doc {
                 if modules[(row * w + col) as usize] != 0 {
                     self.rect(
                         x + (col as f64 + qz) * module_mm,
-                        y + (row as f64 + qz) * module_mm,
+                        y + qz * module_mm + row as f64 * row_mm,
                         module_mm,
                         row_mm,
                         color,
@@ -1101,6 +1576,18 @@ impl Doc {
             (h as f64) * row_mm + 2.0 * qz * module_mm,
         )
     }
+}
+
+fn draw_route_arrow(doc: &mut Doc, x1: f64, x2: f64, y: f64) {
+    if x2 <= x1 + 4.0 {
+        return;
+    }
+    let color = [96, 102, 112];
+    doc.line(x1, y, x2 - 1.8, y, 0.42, color);
+    let head = 2.6;
+    let lift = 1.6;
+    doc.line(x2 - head, y - lift, x2, y, 0.42, color);
+    doc.line(x2 - head, y + lift, x2, y, 0.42, color);
 }
 
 fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<TemplateOutput, String> {
@@ -1135,167 +1622,405 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
     let flight = leg["flightNumber"].as_str().unwrap_or("875").to_string();
     let date = leg["flightDateLabel"]
         .as_str()
+        .or_else(|| leg["flightDate"].as_str())
         .or_else(|| leg["julianDate"].as_str())
         .unwrap_or("045")
         .to_string();
     let seat = leg["seat"].as_str().unwrap_or("18A").to_string();
     let seq = leg["sequence"].as_str().unwrap_or("0025").to_string();
+    let (cw, ch, _) = symbol.core_matrix();
+    let aspect = if ch > 0 { cw as f64 / ch as f64 } else { 1.0 };
 
     let (width, height) = if wallet { (104.0, 50.0) } else { (80.0, 200.0) };
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
     doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.35, BLACK);
-    doc.rect(1.5, 1.5, width - 3.0, 12.0, HEADER);
+    let header_bottom = if wallet { 11.5 } else { 16.5 };
+    doc.rect(1.5, 1.5, width - 3.0, header_bottom - 1.5, HEADER);
+
+    let title = if wallet {
+        "MOBILE BOARDING PASS"
+    } else {
+        "BOARDING PASS"
+    };
+    let spec_text = "SPECIMEN";
+    let spec_w = doc.text_width(spec_text, 2.0);
+    let preferred = if wallet { 2.9 } else { 3.6 };
+    let title_size = doc.fit_size(title, preferred, width - 12.0 - spec_w - 4.0);
     doc.text(
         5.0,
-        4.0,
-        if wallet {
-            "MOBILE BOARDING PASS"
-        } else {
-            "BOARDING PASS"
-        },
-        4.0,
+        (1.5 + header_bottom) / 2.0 - title_size / 2.0 + 0.25,
+        title,
+        title_size,
         WHITE,
         TextAlign::Left,
         true,
     );
-    doc.text(
-        width - 5.0,
-        4.5,
-        "SPECIMEN",
-        2.6,
-        [200, 210, 225],
-        TextAlign::Right,
-        true,
-    );
     if wallet {
-        doc.text(5.0, 17.0, &name, 3.4, INK, TextAlign::Left, true);
         doc.text(
-            5.0,
-            23.0,
-            &format!("{from}  ->  {to}"),
-            6.5,
-            INK,
-            TextAlign::Left,
+            width - 5.0,
+            2.6,
+            spec_text,
+            1.85,
+            [200, 210, 225],
+            TextAlign::Right,
             true,
         );
         doc.text(
-            5.0,
-            33.0,
-            &format!("{carrier} {flight}  |  {date}"),
-            2.8,
-            INK,
-            TextAlign::Left,
+            width - 5.0,
+            5.7,
+            "NOT VALID FOR TRAVEL",
+            1.15,
+            [180, 195, 215],
+            TextAlign::Right,
             false,
         );
+    } else {
         doc.text(
-            5.0,
-            38.0,
-            &format!("SEAT {seat}  SEQ {seq}  PNR {pnr}"),
-            2.8,
-            INK,
-            TextAlign::Left,
-            false,
+            width - 5.0,
+            (1.5 + header_bottom) / 2.0 - 1.0 + 0.2,
+            spec_text,
+            2.1,
+            [200, 210, 225],
+            TextAlign::Right,
+            true,
         );
-        let (cw, ch, _) = symbol.core_matrix();
-        let qz = symbol.meta.quiet_zone as f64;
-        let max_w = 40.0;
-        let max_h = 30.0;
-        if ch > 1 {
-            let module_mm = (max_w / (cw as f64 + 2.0 * qz)).min(max_h / (ch as f64 + 2.0 * qz));
-            let total_w = (cw as f64 + 2.0 * qz) * module_mm;
-            doc.symbol(&symbol, width - total_w - 3.0, 15.0, module_mm, INK);
+    }
+
+    if wallet {
+        if aspect >= 2.5 {
+            // Wide stacked symbol (PDF417): details on top, full-width barcode band below.
+            let left = 5.0;
+            let full_w = width - 10.0;
+            doc.text_fit(left, 13.0, &name, 2.4, INK, TextAlign::Left, full_w, true);
+            let route_size = 5.2;
+            doc.text(left, 16.8, &from, route_size, INK, TextAlign::Left, true);
+            doc.text(
+                width - left,
+                16.8,
+                &to,
+                route_size,
+                INK,
+                TextAlign::Right,
+                true,
+            );
+            let from_w = doc.text_width(&from, route_size);
+            let to_w = doc.text_width(&to, route_size);
+            draw_route_arrow(
+                &mut doc,
+                left + from_w + 5.0,
+                width - left - to_w - 5.0,
+                16.8 + route_size * 0.5,
+            );
+
+            doc.text(left, 23.5, "FLIGHT", 1.15, GRAY, TextAlign::Left, false);
+            doc.text(30.0, 23.5, "DATE", 1.15, GRAY, TextAlign::Left, false);
+            doc.text(70.0, 23.5, "SEAT", 1.15, GRAY, TextAlign::Left, false);
+            doc.text_fit(
+                left,
+                25.3,
+                &format!("{carrier} {flight}"),
+                2.1,
+                INK,
+                TextAlign::Left,
+                22.0,
+                true,
+            );
+            doc.text_fit(30.0, 25.3, &date, 1.85, INK, TextAlign::Left, 37.0, true);
+            doc.text_fit(
+                70.0,
+                25.3,
+                &seat,
+                2.1,
+                INK,
+                TextAlign::Left,
+                width - 5.0 - 70.0,
+                true,
+            );
+
+            doc.text(left, 29.8, "SEQUENCE", 1.15, GRAY, TextAlign::Left, false);
+            doc.text(30.0, 29.8, "PNR", 1.15, GRAY, TextAlign::Left, false);
+            doc.text_fit(left, 31.6, &seq, 2.0, INK, TextAlign::Left, 22.0, true);
+            doc.text_fit(30.0, 31.6, &pnr, 2.0, INK, TextAlign::Left, 30.0, true);
+
+            let bx = 4.0;
+            let by = 34.9;
+            let bw = width - 8.0;
+            let bh = height - by - 2.4;
+            draw_symbol_in_box(&mut doc, &symbol, bx, by, bw, bh);
         } else {
-            doc.linear_symbol(&symbol, 4.0, 43.0, width - 8.0, 4.0, INK);
+            // Square matrix carrier: details on the left, barcode panel on the right.
+            let left = 5.0;
+            let left_w = 57.0;
+            doc.text_fit(left, 13.5, &name, 2.2, INK, TextAlign::Left, left_w, true);
+            let route_size = 4.9;
+            doc.text(left, 17.5, &from, route_size, INK, TextAlign::Left, true);
+            doc.text(
+                left + left_w,
+                17.5,
+                &to,
+                route_size,
+                INK,
+                TextAlign::Right,
+                true,
+            );
+            let from_w = doc.text_width(&from, route_size);
+            let to_w = doc.text_width(&to, route_size);
+            draw_route_arrow(
+                &mut doc,
+                left + from_w + 4.0,
+                left + left_w - to_w - 4.0,
+                17.5 + route_size * 0.5,
+            );
+
+            doc.text(left, 25.3, "FLIGHT", 1.15, GRAY, TextAlign::Left, false);
+            doc.text(30.0, 25.3, "SEAT", 1.15, GRAY, TextAlign::Left, false);
+            doc.text_fit(
+                left,
+                27.1,
+                &format!("{carrier} {flight}"),
+                2.0,
+                INK,
+                TextAlign::Left,
+                22.0,
+                true,
+            );
+            doc.text_fit(30.0, 27.1, &seat, 2.0, INK, TextAlign::Left, 28.0, true);
+
+            doc.text(left, 31.1, "DATE", 1.15, GRAY, TextAlign::Left, false);
+            doc.text(34.0, 31.1, "SEQUENCE", 1.15, GRAY, TextAlign::Left, false);
+            doc.text_fit(left, 32.9, &date, 1.75, INK, TextAlign::Left, 27.0, true);
+            doc.text_fit(34.0, 32.9, &seq, 1.9, INK, TextAlign::Left, 22.0, true);
+
+            doc.text(left, 36.9, "PNR", 1.15, GRAY, TextAlign::Left, false);
+            doc.text_fit(left, 38.7, &pnr, 1.9, INK, TextAlign::Left, 30.0, true);
+            doc.text_fit(
+                left,
+                43.4,
+                "SPECIMEN - NOT VALID FOR TRAVEL",
+                1.35,
+                GRAY,
+                TextAlign::Left,
+                left_w,
+                false,
+            );
+
+            doc.dashed_line(
+                66.5,
+                3.5,
+                66.5,
+                height - 3.5,
+                0.25,
+                1.8,
+                1.4,
+                [180, 185, 190],
+            );
+            let bx = 69.0;
+            let by = 14.5;
+            let bw = width - bx - 4.0;
+            let bh = 30.0;
+            draw_symbol_in_box(&mut doc, &symbol, bx, by, bw, bh);
+            doc.text(
+                bx + bw / 2.0,
+                45.8,
+                "SCAN AT GATE",
+                1.4,
+                GRAY,
+                TextAlign::Center,
+                false,
+            );
         }
     } else {
-        doc.text(6.0, 19.0, &name, 4.4, INK, TextAlign::Left, true);
+        // Paper boarding pass: 80 x 200 mm with a detachable stub at the bottom.
+        let m = 6.0;
+        let inner_w = width - 2.0 * m;
+        doc.text(m, 21.0, "PASSENGER", 1.5, GRAY, TextAlign::Left, true);
+        doc.text_fit(m, 23.6, &name, 3.1, INK, TextAlign::Left, inner_w, true);
+        doc.text(m, 31.0, "FROM", 1.4, GRAY, TextAlign::Left, false);
+        doc.text(width - m, 31.0, "TO", 1.4, GRAY, TextAlign::Right, false);
+        let route_size = 6.2;
+        doc.text(m, 33.6, &from, route_size, INK, TextAlign::Left, true);
         doc.text(
-            width / 2.0,
-            32.0,
-            &format!("{from}  ->  {to}"),
-            9.0,
+            width - m,
+            33.6,
+            &to,
+            route_size,
             INK,
-            TextAlign::Center,
+            TextAlign::Right,
             true,
         );
-        doc.line(5.0, 47.0, width - 5.0, 47.0, 0.3, BLACK);
-        let rows = [
-            ("FLIGHT", format!("{carrier} {flight}")),
-            ("DATE", date.clone()),
-            ("SEAT", seat.clone()),
-            ("SEQUENCE", seq.clone()),
-            ("PNR", pnr.clone()),
-        ];
-        let mut y = 52.0;
-        for (label, value) in rows {
-            doc.text(6.0, y, label, 2.2, GRAY, TextAlign::Left, false);
-            doc.text(26.0, y - 0.6, &value, 3.8, INK, TextAlign::Left, true);
-            y += 8.5;
-        }
-        doc.line(5.0, 98.0, width - 5.0, 98.0, 0.3, BLACK);
-        let (cw, ch, _) = symbol.core_matrix();
-        let qz = symbol.meta.quiet_zone as f64;
-        if ch > 1 {
-            let module_mm =
-                ((width - 14.0) / (cw as f64 + 2.0 * qz)).min(18.0 / (ch as f64 + 2.0 * qz));
-            let total_w = (cw as f64 + 2.0 * qz) * module_mm;
-            doc.symbol(&symbol, (width - total_w) / 2.0, 104.0, module_mm, INK);
-        } else {
-            doc.linear_symbol(&symbol, 5.0, 104.0, width - 10.0, 10.0, INK);
-        }
-        doc.text(
-            width / 2.0,
-            140.0,
-            &format!("BCBP: {raw}"),
-            1.9,
-            GRAY,
-            TextAlign::Center,
-            false,
+        let from_end = m + doc.text_width(&from, route_size);
+        let to_start = width - m - doc.text_width(&to, route_size);
+        draw_route_arrow(
+            &mut doc,
+            from_end + 4.0,
+            to_start - 4.0,
+            33.6 + route_size * 0.5,
         );
+        doc.line(m, 44.0, width - m, 44.0, 0.3, BLACK);
+
+        doc.text(m, 48.2, "FLIGHT", 1.5, GRAY, TextAlign::Left, false);
+        doc.text(33.0, 48.2, "DATE", 1.5, GRAY, TextAlign::Left, false);
+        doc.text_fit(
+            m,
+            50.6,
+            &format!("{carrier} {flight}"),
+            2.9,
+            INK,
+            TextAlign::Left,
+            25.0,
+            true,
+        );
+        doc.text_fit(
+            33.0,
+            50.6,
+            &date,
+            2.25,
+            INK,
+            TextAlign::Left,
+            width - m - 33.0,
+            true,
+        );
+
+        doc.text(m, 57.6, "SEAT", 1.5, GRAY, TextAlign::Left, false);
+        doc.text(28.0, 57.6, "SEQUENCE", 1.5, GRAY, TextAlign::Left, false);
+        doc.text(54.0, 57.6, "PNR", 1.5, GRAY, TextAlign::Left, false);
+        doc.text_fit(m, 59.8, &seat, 2.9, INK, TextAlign::Left, 18.0, true);
+        doc.text_fit(28.0, 59.8, &seq, 2.9, INK, TextAlign::Left, 23.0, true);
+        doc.text_fit(
+            54.0,
+            59.8,
+            &pnr,
+            2.9,
+            INK,
+            TextAlign::Left,
+            width - m - 54.0,
+            true,
+        );
+        doc.line(m, 66.5, width - m, 66.5, 0.2, [190, 190, 190]);
+
         doc.text(
-            6.0,
-            152.0,
+            m,
+            70.2,
+            "BOARDING PASS BARCODE (IATA BCBP)",
+            1.5,
+            GRAY,
+            TextAlign::Left,
+            true,
+        );
+        draw_symbol_in_box(&mut doc, &symbol, 5.0, 73.8, width - 10.0, 43.0);
+
+        doc.text_fit(
+            m,
+            121.0,
             "GATE CLOSES 20 MINUTES BEFORE DEPARTURE",
-            2.1,
+            2.0,
             INK,
             TextAlign::Left,
+            inner_w,
             true,
         );
-        doc.text(
-            6.0,
-            158.0,
-            "BAGGAGE: 1 x 23 kg  |  ZONE 3",
-            2.1,
+        doc.text_fit(
+            m,
+            127.0,
+            "BAGGAGE: 1 x 23 KG  /  ZONE 3",
+            2.0,
             INK,
             TextAlign::Left,
+            inner_w,
             false,
         );
-        doc.text(
+        doc.text_fit(
             width / 2.0,
-            height - 22.0,
+            134.5,
             "SPECIMEN - NOT VALID FOR TRAVEL",
-            2.4,
-            GRAY,
-            TextAlign::Center,
-            true,
-        );
-        doc.text(
-            width / 2.0,
-            height - 14.0,
-            "SymbolGen test document",
             1.9,
             GRAY,
             TextAlign::Center,
+            inner_w,
+            true,
+        );
+
+        // Perforation and stub.
+        doc.dashed_line(4.0, 146.0, width - 4.0, 146.0, 0.3, 2.0, 1.5, GRAY);
+        doc.text(
+            m,
+            152.0,
+            "BOARDING PASS STUB",
+            2.3,
+            INK,
+            TextAlign::Left,
+            true,
+        );
+        doc.text(
+            width - m,
+            152.5,
+            "SPECIMEN",
+            1.7,
+            GRAY,
+            TextAlign::Right,
+            true,
+        );
+        doc.text_fit(
+            m,
+            158.2,
+            &format!("{from}  >  {to}"),
+            4.4,
+            INK,
+            TextAlign::Left,
+            inner_w,
+            true,
+        );
+        doc.text_fit(m, 166.0, &name, 2.5, INK, TextAlign::Left, inner_w, true);
+        doc.text_fit(
+            m,
+            171.4,
+            &format!("{carrier} {flight}  /  {date}  /  SEAT {seat}"),
+            2.0,
+            INK,
+            TextAlign::Left,
+            inner_w,
+            false,
+        );
+        doc.text_fit(
+            m,
+            176.8,
+            &format!("SEQUENCE {seq}  /  PNR {pnr}"),
+            2.0,
+            INK,
+            TextAlign::Left,
+            inner_w,
+            false,
+        );
+        doc.text_fit(
+            width / 2.0,
+            height - 16.0,
+            "SPECIMEN - NOT VALID FOR TRAVEL",
+            2.0,
+            GRAY,
+            TextAlign::Center,
+            inner_w,
+            true,
+        );
+        doc.text_fit(
+            width / 2.0,
+            height - 10.0,
+            "SymbolGen test document",
+            1.7,
+            GRAY,
+            TextAlign::Center,
+            inner_w,
             false,
         );
     }
-    doc.watermark("SPECIMEN", SPECIMEN);
     Ok(doc.finish(
-        if wallet { "boarding_pass_wallet" } else { "boarding_pass_paper" },
+        if wallet {
+            "boarding_pass_wallet"
+        } else {
+            "boarding_pass_paper"
+        },
         json!({"passengerName": name, "pnr": pnr, "from": from, "to": to, "carrier": carrier, "flightNumber": flight, "seat": seat, "sequence": seq, "barcodeRaw": raw}),
     ))
 }
-
 fn default_mrz_record(format: &str) -> Value {
     match format {
         "td1" => json!({
@@ -1320,7 +2045,7 @@ fn default_mrz_record(format: &str) -> Value {
 fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     let (width, height, default_format, title) = match template {
         "mrz_id_card" => (85.6, 54.0, "td1", "IDENTITY CARD"),
-        "mrz_visa" => (125.0, 88.0, "mrva", "VISA / SPECIMEN"),
+        "mrz_visa" => (125.0, 88.0, "mrva", "VISA"),
         _ => (125.0, 88.0, "td3", "PASSPORT"),
     };
     let mut record = field(fields, "record")
@@ -1344,154 +2069,272 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         })
         .unwrap_or_default();
     let format = built["format"].as_str().unwrap_or("TD3").to_string();
-    let mut doc = Doc::new(width, height, dpi, [247, 247, 243, 255]);
-    // Guilloche-style background waves.
-    for k in 0..14 {
-        let base_y = height * 0.08 + k as f64 * (height * 0.055);
-        let mut prev: Option<(f64, f64)> = None;
-        let mut x = 0.0;
-        while x <= width {
-            let y = base_y + (x * 0.35 + k as f64).sin() * 1.1;
-            if let Some((px, py)) = prev {
-                doc.line(px, py, x, y, 0.12, [214, 222, 232]);
-            }
-            prev = Some((x, y));
-            x += 2.5;
-        }
-    }
-    doc.rect(0.0, 0.0, width, 9.0, HEADER);
-    doc.text(4.0, 2.5, title, 3.4, WHITE, TextAlign::Left, true);
-    doc.text(
-        width - 4.0,
-        2.8,
-        "SPECIMEN",
-        2.4,
-        [200, 210, 225],
-        TextAlign::Right,
-        true,
-    );
-    // Portrait placeholder.
-    let photo_w = if template == "mrz_id_card" {
-        18.0
-    } else {
-        22.0
-    };
-    let photo_h = photo_w * 1.25;
-    let px = if template == "mrz_id_card" {
-        width - photo_w - 4.0
-    } else {
-        5.0
-    };
-    let py = 13.0;
-    doc.rect(px, py, photo_w, photo_h, [224, 226, 230]);
-    doc.stroke_rect(px, py, photo_w, photo_h, 0.2, GRAY);
-    doc.fill_circle(
-        px + photo_w / 2.0,
-        py + photo_h * 0.36,
-        photo_w * 0.2,
-        [150, 158, 170],
-    );
-    doc.fill_ellipse(
-        px + photo_w / 2.0,
-        py + photo_h * 0.92,
-        photo_w * 0.34,
-        photo_h * 0.26,
-        [150, 158, 170],
-    );
-    let text_x = if template == "mrz_id_card" {
-        4.0
-    } else {
-        photo_w + 10.0
-    };
     let surname = record["surname"].as_str().unwrap_or("ERIKSSON");
     let given = record["givenNames"].as_str().unwrap_or("ANNA MARIA");
-    doc.text(
-        text_x,
-        14.0,
-        "SURNAME / NOM",
-        1.7,
-        GRAY,
-        TextAlign::Left,
-        false,
-    );
-    doc.text(text_x, 17.0, surname, 3.0, INK, TextAlign::Left, true);
-    doc.text(
-        text_x,
-        22.0,
-        "GIVEN NAMES / PRENOMS",
-        1.7,
-        GRAY,
-        TextAlign::Left,
-        false,
-    );
-    doc.text(text_x, 25.0, given, 2.8, INK, TextAlign::Left, true);
-    doc.text(
-        text_x,
-        31.0,
-        &format!(
-            "DOC NO  {}",
-            record["documentNumber"].as_str().unwrap_or("")
-        ),
-        2.2,
-        INK,
-        TextAlign::Left,
-        false,
-    );
-    doc.text(
-        text_x,
-        35.0,
-        &format!(
-            "STATE   {}   NATIONALITY {}",
-            record["issuingState"].as_str().unwrap_or("UTO"),
-            record["nationality"].as_str().unwrap_or("UTO")
-        ),
-        2.2,
-        INK,
-        TextAlign::Left,
-        false,
-    );
-    doc.text(
-        text_x,
-        39.0,
-        &format!(
-            "BIRTH   {}   SEX {}",
-            record["birthDate"].as_str().unwrap_or(""),
-            record["sex"].as_str().unwrap_or("")
-        ),
-        2.2,
-        INK,
-        TextAlign::Left,
-        false,
-    );
-    doc.text(
-        text_x,
-        43.0,
-        &format!(
-            "EXPIRY  {}   TYPE {}",
-            record["expiryDate"].as_str().unwrap_or(""),
-            record["documentType"].as_str().unwrap_or("P")
-        ),
-        2.2,
-        INK,
-        TextAlign::Left,
-        false,
-    );
-    // MRZ band at the bottom.
+    let doc_number = record["documentNumber"].as_str().unwrap_or("");
+    let issuing = record["issuingState"].as_str().unwrap_or("UTO");
+    let nationality = record["nationality"].as_str().unwrap_or("UTO");
+    let birth = record["birthDate"].as_str().unwrap_or("");
+    let sex = record["sex"].as_str().unwrap_or("");
+    let expiry = record["expiryDate"].as_str().unwrap_or("");
+    let doc_type = record["documentType"].as_str().unwrap_or("P");
+
+    let mut doc = Doc::new(width, height, dpi, [247, 247, 243, 255]);
     let band_h = (lines.len() as f64) * MRZ_LINE_HEIGHT_MM + 4.0;
     let band_y = height - band_h - 3.0;
-    doc.rect(2.0, band_y, width - 4.0, band_h, [238, 238, 234]);
-    doc.stroke_rect(2.0, band_y, width - 4.0, band_h, 0.15, GRAY);
-    let band_w =
+
+    if template == "mrz_id_card" {
+        doc.stroke_rect(1.0, 1.0, width - 2.0, height - 2.0, 0.25, [170, 170, 166]);
+        doc.watermark("SPECIMEN", [233, 235, 238]);
+        // Header.
+        doc.rect(1.0, 1.0, width - 2.0, 8.4, HEADER);
+        let spec_w = doc.text_width("SPECIMEN", 1.9);
+        let title_size = doc.fit_size(title, 2.8, width - 8.0 - spec_w - 3.0);
+        doc.text(
+            3.5,
+            1.0 + (8.4 - title_size) / 2.0 + 0.15,
+            title,
+            title_size,
+            WHITE,
+            TextAlign::Left,
+            true,
+        );
+        doc.text(
+            width - 3.5,
+            3.7,
+            "SPECIMEN",
+            1.9,
+            [200, 210, 225],
+            TextAlign::Right,
+            true,
+        );
+
+        // Portrait on the right.
+        let pw = 17.0;
+        let ph = 22.5;
+        let px = width - 4.0 - pw;
+        let py = 11.4;
+        doc.rect(px, py, pw, ph, [224, 226, 230]);
+        doc.stroke_rect(px, py, pw, ph, 0.2, GRAY);
+        doc.fill_circle(px + pw / 2.0, py + 7.6, 3.6, [150, 158, 170]);
+        doc.fill_ellipse(px + pw / 2.0, py + ph - 5.6, 6.4, 5.4, [150, 158, 170]);
+
+        // Text fields on the left.
+        let x = 4.0;
+        let max_w = px - 3.0 - x;
+        doc.text(x, 11.4, "SURNAME / NOM", 1.35, GRAY, TextAlign::Left, false);
+        doc.text_fit(x, 13.4, surname, 2.3, INK, TextAlign::Left, max_w, true);
+        doc.text(
+            x,
+            17.0,
+            "GIVEN NAMES / PRENOMS",
+            1.35,
+            GRAY,
+            TextAlign::Left,
+            false,
+        );
+        doc.text_fit(x, 19.0, given, 2.3, INK, TextAlign::Left, max_w, true);
+        doc.text_fit(
+            x,
+            23.2,
+            &format!("DOC NO  {doc_number}"),
+            1.95,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+        doc.text_fit(
+            x,
+            26.6,
+            &format!("STATE  {issuing}  NATIONALITY  {nationality}"),
+            1.95,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+        doc.text_fit(
+            x,
+            30.0,
+            &format!("BIRTH  {birth}  SEX  {sex}"),
+            1.95,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+        doc.text_fit(
+            x,
+            33.4,
+            &format!("EXPIRY  {expiry}  TYPE  {doc_type}"),
+            1.95,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+    } else {
+        // Document page: subtle background watermark and guilloche waves.
+        doc.watermark("SPECIMEN", [231, 235, 239]);
+        for k in 0..14 {
+            let base_y = height * 0.1 + k as f64 * (height * 0.058);
+            let mut prev: Option<(f64, f64)> = None;
+            let mut x = 0.0;
+            while x <= width {
+                let y = base_y + (x * 0.35 + k as f64).sin() * 1.0;
+                if let Some((px, py)) = prev {
+                    doc.line(px, py, x, y, 0.11, [219, 226, 234]);
+                }
+                prev = Some((x, y));
+                x += 2.5;
+            }
+        }
+        doc.rect(0.0, 0.0, width, 10.0, HEADER);
+        let spec_w = doc.text_width("SPECIMEN", 2.2);
+        let title_size = doc.fit_size(title, 3.3, width - 8.0 - spec_w - 4.0);
+        doc.text(
+            4.5,
+            5.0 - title_size / 2.0,
+            title,
+            title_size,
+            WHITE,
+            TextAlign::Left,
+            true,
+        );
+        doc.text(
+            width - 4.5,
+            3.9,
+            "SPECIMEN",
+            2.2,
+            [200, 210, 225],
+            TextAlign::Right,
+            true,
+        );
+
+        // Portrait placeholder.
+        let pw = 23.0;
+        let ph = 29.0;
+        let px = 5.0;
+        let py = 14.0;
+        doc.rect(px, py, pw, ph, [224, 226, 230]);
+        doc.stroke_rect(px, py, pw, ph, 0.2, GRAY);
+        doc.fill_circle(px + pw / 2.0, py + 9.4, 4.6, [150, 158, 170]);
+        doc.fill_ellipse(px + pw / 2.0, py + ph - 6.8, 8.2, 6.6, [150, 158, 170]);
+
+        let x = 33.0;
+        let max_w = width - 4.0 - x;
+        doc.text(x, 14.0, "SURNAME / NOM", 1.5, GRAY, TextAlign::Left, false);
+        doc.text_fit(x, 16.2, surname, 2.7, INK, TextAlign::Left, max_w, true);
+        doc.text(
+            x,
+            22.4,
+            "GIVEN NAMES / PRENOMS",
+            1.5,
+            GRAY,
+            TextAlign::Left,
+            false,
+        );
+        doc.text_fit(x, 24.6, given, 2.5, INK, TextAlign::Left, max_w, true);
+        doc.text_fit(
+            x,
+            31.6,
+            &format!("DOC NO   {doc_number}"),
+            2.15,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+        doc.text_fit(
+            x,
+            35.8,
+            &format!("STATE    {issuing}    NATIONALITY   {nationality}"),
+            2.15,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+        doc.text_fit(
+            x,
+            40.0,
+            &format!("BIRTH    {birth}    SEX   {sex}"),
+            2.15,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+        doc.text_fit(
+            x,
+            44.2,
+            &format!("EXPIRY   {expiry}    TYPE   {doc_type}"),
+            2.15,
+            INK,
+            TextAlign::Left,
+            max_w,
+            false,
+        );
+
+        // Authority and signature block above the MRZ band.
+        if band_y >= 72.0 {
+            doc.text(
+                x,
+                53.4,
+                "AUTHORITY / AUTORITE",
+                1.4,
+                GRAY,
+                TextAlign::Left,
+                false,
+            );
+            doc.text_fit(
+                x,
+                55.9,
+                "SPECIMEN AUTHORITY",
+                2.3,
+                INK,
+                TextAlign::Left,
+                max_w,
+                false,
+            );
+            doc.text(
+                x,
+                62.4,
+                "HOLDER SIGNATURE",
+                1.4,
+                GRAY,
+                TextAlign::Left,
+                false,
+            );
+            doc.text_fit(
+                x,
+                64.9,
+                &format!("{given} {surname}"),
+                2.1,
+                INK,
+                TextAlign::Left,
+                max_w,
+                false,
+            );
+            doc.line(x, 68.4, width - 5.0, 68.4, 0.2, [150, 150, 150]);
+        }
+    }
+
+    // MRZ band at the bottom (opaque so no watermark or wave shows through).
+    let band_x = if template == "mrz_id_card" { 3.0 } else { 2.0 };
+    let band_w = width - 2.0 * band_x;
+    doc.rect(band_x, band_y, band_w, band_h, [238, 238, 234]);
+    doc.stroke_rect(band_x, band_y, band_w, band_h, 0.15, GRAY);
+    let mrz_w =
         lines.iter().map(|l| l.chars().count()).max().unwrap_or(44) as f64 * MRZ_CHAR_PITCH_MM;
-    let mrz_x = (width - band_w) / 2.0;
+    let mrz_x = (width - mrz_w) / 2.0;
     doc.mrz_lines(&lines, Some(&format), mrz_x, band_y + 2.0, INK)?;
-    doc.watermark("SPECIMEN", SPECIMEN);
     Ok(doc.finish(
         template,
         json!({"format": format, "mrzText": built["text"], "lines": lines, "surname": surname, "givenNames": given}),
     ))
 }
-
 fn render_tax_stamp_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     let width = num_or(fields, "widthMm", 60.0);
     let height = num_or(fields, "heightMm", 32.0);

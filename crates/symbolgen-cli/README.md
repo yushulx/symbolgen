@@ -5,7 +5,7 @@ Command-line interface for [SymbolGen](https://github.com/yushulx/symbolgen).
 ## Commands
 
 ```bash
-# Encode and render any of the 60 supported symbologies
+# Encode and render any of the 61 supported symbologies
 symbolgen encode --symbology qrcode --text HELLO --scale 8 --out hello.png
 symbolgen encode --symbology gs1-128 --text "(01)09506000134352(10)L2601A" --svg out.svg
 

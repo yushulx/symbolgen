@@ -5,8 +5,8 @@ Symbology encoders and the structure-annotated `Symbol` intermediate representat
 
 ## Features
 
-- 60 symbologies: EAN-13/8, UPC-A/E (with EAN-2/EAN-5 add-ons), Code 128 (auto A/B/C), Code 39,
-  Code 93, Codabar, ITF, MSI, Pharmacode, Pharmacode Two-Track, Code 11, Industrial/Matrix 2 of 5,
+- 61 symbologies: EAN-13/8, UPC-A/E (with EAN-2/EAN-5 add-ons), Code 128 (auto A/B/C), Code 39,
+  Code 93, Codabar, ITF, MSI, Pharmacode, Pharmacode Two-Track, Code 11, Industrial/IATA/Matrix 2 of 5,
   Code 32, Telepen, GS1-128, GS1 Composite (`gs1-128composite` and `gs1composite` with
   EAN/UPC/DataBar linear components), PATCH Code, QR (Kanji and Structured Append), Micro QR,
   GS1 QR, GS1 Digital Link QR, rMQR, Data Matrix (square and rectangular/DMRE), GS1 Data Matrix,

@@ -18,7 +18,7 @@ fn assert_png(bytes: &[u8]) {
 
 #[test]
 fn catalogs_cover_batch_b_and_c() {
-    assert_eq!(SYMBOLOGY_NAMES.len(), 60);
+    assert_eq!(SYMBOLOGY_NAMES.len(), 61);
     for name in [
         "rmqr",
         "hanxin",

@@ -47,17 +47,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Symbology identifiers
 
-`SymbologyId` is a Serde enum with lowercase names for the 60 supported symbologies:
+`SymbologyId` is a Serde enum with lowercase names for the 61 supported symbologies:
 `QrCode`, `Gs1QrCode`, `Gs1QrDigitalLink`, `MicroQrCode`, `DataMatrix`, `Gs1DataMatrix`,
 `Gs1DmDigitalLink`, `DataMatrixRectangular`, `Pdf417`, `MicroPdf417`, `Aztec`, `MaxiCode`,
 `DotCode`, `Gs1DotCode`, `Ean13`, `Ean8`, `UpcA`, `UpcE`, `Code128`, `Code128A`, `Code128B`,
 `Code128C`, `Gs1_128`, `Gs1_128Composite`, `Code39`, `Code93`, `Codabar`, `Interleaved2Of5`,
 `Itf14`, `Msi`, `Pharmacode`, `DataBarOmni`, `DataBarTruncated`, `DataBarStacked`,
 `DataBarStackedOmni`, `DataBarLimited`, `DataBarExpanded`, `DataBarExpandedStacked`, `RoyalMail`,
-`Code11`, `Industrial2Of5`, `Matrix2Of5`, `Code32`, `Postnet`, `Planet`, `OneCode`, `Kix`,
+`Code11`, `Industrial2Of5`, `Matrix2Of5`, `Iata2Of5`, `Code32`, `Postnet`, `Planet`, `OneCode`, `Kix`,
 `AusPost`, `Patch`, `Rmqr`, `HanXin`, `GridMatrix`, `Mailmark`, `JapanPost`, `Fim`, `Telepen`,
 `PharmacodeTwoTrack`, `Ean2`, `Ean5`. `SYMBOLOGY_NAMES` (also re-exported by the facade) lists
-all 60 canonical names in catalog order.
+all 61 canonical names in catalog order.
 
 Resolve a string name with `symbolgen::resolve_symbology("gs1-128composite")` or
 `SymbologyId::from_name("datamatrixrectangular")`. The canonical name, Rust variant, C

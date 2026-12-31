@@ -9,7 +9,7 @@ WebAssembly without C toolchain dependencies.
 | Document | What it covers |
 | --- | --- |
 | **Getting started** (this page) | SDK downloads, archive layout, checksum verification, quick start |
-| [Supported symbols and constants](api/symbologies.md) | All 60 symbology identifiers, Rust variants, C macros and the 12 payload/document profiles including MRZ |
+| [Supported symbols and constants](api/symbologies.md) | All 61 symbology identifiers, Rust variants, C macros and the 12 payload/document profiles including MRZ |
 | [Document templates](api/templates.md) | 12 label/card/MRZ/tax-stamp templates, PNG output, logo budget checks |
 | [Non-barcode marks](api/marks.md) | MICR, OMR, calibration charts, print-quality card, OCR receipt, stamp, signature, microtext |
 | [C ABI reference](api/c-abi.md) | Every exported C function, struct ownership, error handling, request JSON |
@@ -40,11 +40,11 @@ Every link below resolves to the newest release, and every tag `vX.Y.Z` keeps th
 | macOS | Apple Silicon (arm64) | [`symbolgen-macos-arm64.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-macos-arm64.tar.gz) | `include/symbolgen.h`, `lib/libsymbolgen.dylib`, `lib/libsymbolgen.a` | [macOS](platforms/macos.md) |
 | Android | arm64-v8a, armeabi-v7a, x86_64 | [`symbolgen-android.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-android.tar.gz) | `jniLibs/<abi>/libsymbolgen.so`, `java/com/symbolgen/SymbolGen.java`, `include/symbolgen.h` | [Android](platforms/android.md) |
 | iOS | arm64 device | [`symbolgen-ios.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-ios.tar.gz) | `include/symbolgen.h`, `lib/libsymbolgen.a` | [iOS](platforms/ios.md) |
-| Web | wasm32 | [`symbolgen-web.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-web.tar.gz) | `symbolgen.js`, `symbolgen_bg.wasm`, `symbolgen.mjs`, `symbolgen-global.js`, `symbolgen_glue.js`, `symbolgen-synth-global.js`, `symbolgen_synth_bg.wasm`, `symbolgen_synth_glue.js`, TypeScript declarations | [Web](platforms/web.md) |
+| Web / Node | wasm32 | [`symbolgen-web.tar.gz`](https://github.com/yushulx/symbolgen/releases/latest/download/symbolgen-web.tar.gz) | ESM and classic-script browser builds, Node.js entry points (`symbolgen.node.mjs`, `symbolgen-synth.node.mjs`), base and synth wasm binaries, TypeScript declarations, `package.json` | [Web](platforms/web.md) |
 | Checksums | — | [`SHA256SUMS.txt`](https://github.com/yushulx/symbolgen/releases/latest/download/SHA256SUMS.txt) | SHA-256 of every archive in the release | — |
 
-Every archive also contains `README.md`, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE` and
-`LICENSES/BWIPP-MIT.txt`.
+Every archive also contains `README.md`, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`,
+`LICENSES/BWIPP-MIT.txt` and `LICENSES/OCR-B-OFL.txt`.
 
 Verify a download before unpacking:
 
@@ -64,7 +64,7 @@ Invoke-WebRequest -Uri https://github.com/yushulx/symbolgen/releases/latest/down
 Expand-Archive .\symbolgen-windows-x64.zip -DestinationPath symbolgen
 ```
 
-Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.3.0`).
+Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.4.0`).
 Archives are written with fixed timestamps so identical inputs produce identical files and stable
 checksums.
 

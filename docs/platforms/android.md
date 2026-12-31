@@ -102,7 +102,7 @@ messages are per thread.
 | --- | --- | --- |
 | `version()` | `String` | Library version. |
 | `lastError()` | `String` | Last native error message (`""` when none). |
-| `listSymbologies()` | `String` | JSON array of the 60 supported symbology names. |
+| `listSymbologies()` | `String` | JSON array of the 61 supported symbology names. |
 | `encodeJson(requestJson)` | `String` | Structure-annotated `Symbol` JSON. |
 | `renderSvg(requestJson)` | `String` | SVG document string. |
 | `renderPng(requestJson)` | `byte[]` | PNG bytes (decode with `BitmapFactory` or save to a file). |
