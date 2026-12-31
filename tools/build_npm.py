@@ -2,7 +2,7 @@
 """Build the SymbolGen WebAssembly bindings and assemble the publishable npm package.
 
 Outputs (default ``dist/npm``) is a self-contained package directory that can be published with
-``npm publish dist/npm``:
+``npm publish dist/npm --access public`` (scoped package ``@yushulx/symbolgen``):
 
     cargo build -p symbolgen-wasm      --target wasm32-unknown-unknown --profile wasm
     cargo build -p symbolgen-synth-wasm --target wasm32-unknown-unknown --profile wasm
@@ -20,7 +20,7 @@ Usage (from the repository root):
 
 Publish (after ``npm login``):
 
-    npm publish dist/npm
+    npm publish dist/npm --access public
 """
 
 from __future__ import annotations
@@ -266,7 +266,7 @@ def main(argv: list[str]) -> int:
     if not args.skip_build:
         build_bindings()
     assemble(Path(args.out).resolve(), version)
-    print(f"publish with: npm publish {args.out}")
+    print(f"publish with: npm publish {args.out} --access public")
     return 0
 
 

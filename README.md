@@ -161,10 +161,10 @@ std::fs::write("label.png", label.png()?)?;   // RGBA raster page
 `art_qr_png`, `art_qr_meta`).
 
 The JavaScript API recommended for new code is the native ESM wrapper in `sdks/web/`, published to
-npm as the `symbolgen` package. It works in browsers and Node.js from the same wasm binaries:
+npm as the `@yushulx/symbolgen` package. It works in browsers and Node.js from the same wasm binaries:
 
 ```js
-import { SymbolGen } from 'symbolgen';
+import { SymbolGen } from '@yushulx/symbolgen';
 
 const sg = await SymbolGen.init(); // Browser: fetches symbolgen_bg.wasm; Node.js: reads it from disk
 const png = sg.toPng({ symbology: 'qrcode', text: 'HELLO', scale: 8 }); // Uint8Array
@@ -204,7 +204,7 @@ Build the WebAssembly bindings and assemble the publishable npm package in `dist
 ```bash
 python tools/build_npm.py            # cargo build + wasm-bindgen (web + no-modules) + assemble
 node tools/npm_smoke.mjs dist/npm    # optional: pack, temp-install and run the Node smoke test
-cd dist/npm && npm publish           # after npm login
+cd dist/npm && npm publish --access public   # after npm login
 ```
 
 `python tools/build_npm.py --skip-build` reassembles `dist/npm` from the existing `sdks/web`

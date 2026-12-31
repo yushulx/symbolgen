@@ -11,14 +11,14 @@ receipts, stamps and calibration charts.
 ## Install
 
 ```bash
-npm install symbolgen
+npm install @yushulx/symbolgen
 ```
 
 ## Browser (ES modules)
 
 ```html
 <script type="module">
-  import { SymbolGen } from 'symbolgen';
+  import { SymbolGen } from '@yushulx/symbolgen';
 
   // Resolves symbolgen_bg.wasm relative to the module by default; pass wasmUrl to override.
   const sg = await SymbolGen.init();
@@ -42,7 +42,7 @@ Node.js 18 or newer. `SymbolGen.init()` reads the packaged `symbolgen_bg.wasm` f
 automatically; the API is identical to the browser entry.
 
 ```js
-import { SymbolGen } from 'symbolgen';
+import { SymbolGen } from '@yushulx/symbolgen';
 import { writeFileSync } from 'node:fs';
 
 const sg = await SymbolGen.init();
@@ -57,13 +57,13 @@ writeFileSync('label.png', sg.renderTemplate('gs1_shipping_label', {
 `SymbolGen.init({ wasmUrl })` / `SymbolGen.init({ wasmPath })` accept a filesystem path, a `file:`
 or `http(s)` URL, raw wasm bytes (for example `readFileSync(...)`) or a compiled `WebAssembly.Module`.
 
-CommonJS `require('symbolgen')` also works on Node.js 22.12+ (ESM modules without top-level
+CommonJS `require('@yushulx/symbolgen')` also works on Node.js 22.12+ (ESM modules without top-level
 await).
 
 ## Classic script / CDN
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/symbolgen@0.4.0/symbolgen-global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@yushulx/symbolgen@0.4.0/symbolgen-global.js"></script>
 <script>
   SymbolGen.toCanvas('canvas-id', { symbology: 'qrcode', text: 'HELLO', scale: 8 });
   const svg = SymbolGen.toSvg({ symbology: 'code128', text: 'ABC-123', includetext: true });
@@ -71,15 +71,15 @@ await).
 ```
 
 `symbolgen-global.js` loads `symbolgen_glue.js` and `symbolgen_bg.wasm` from the same directory.
-The equivalent subpath export is `symbolgen/global`.
+The equivalent subpath export is `@yushulx/symbolgen/global`.
 
-## Synthetic datasets (`symbolgen/synth`)
+## Synthetic datasets (`@yushulx/symbolgen/synth`)
 
 The dataset engine lives in a separate wasm binary (`symbolgen_synth_bg.wasm`) and is loaded on
 first use. It works in both browsers and Node.js:
 
 ```js
-import { SymbolGenSynth } from 'symbolgen/synth';
+import { SymbolGenSynth } from '@yushulx/symbolgen/synth';
 
 const session = await SymbolGenSynth.openBarcodeSession({
   seed: 'monday',
@@ -97,18 +97,18 @@ session.dispose();
 - `taxStampRender(request, backgroundBytes, symbolPngBytes)` renders a tax-stamp scene.
 - In browsers `generateAllAsync()` / `buildZipAsync()` use a Worker pool by default; pass
   `{ workers: 0 }` for the main thread. In Node.js generation always runs on the main thread.
-- The classic-script variant is `symbolgen-synth-global.js` (subpath `symbolgen/synth-global`).
+- The classic-script variant is `symbolgen-synth-global.js` (subpath `@yushulx/symbolgen/synth-global`).
 
 ## Low-level WASM bindings
 
-`symbolgen/wasm` exposes the raw wasm-bindgen surface (`encode_json`, `render_png`, `render_svg`,
+`@yushulx/symbolgen/wasm` exposes the raw wasm-bindgen surface (`encode_json`, `render_png`, `render_svg`,
 `render_rgba`, `module_matrix`, payload/template/mark/art-QR functions and `init`/`initSync`):
 
 ```js
-import init, { render_png, version } from 'symbolgen/wasm';
+import init, { render_png, version } from '@yushulx/symbolgen/wasm';
 import { readFileSync } from 'node:fs';
 
-const wasmUrl = import.meta.resolve('symbolgen/symbolgen_bg.wasm');
+const wasmUrl = import.meta.resolve('@yushulx/symbolgen/symbolgen_bg.wasm');
 await init({ module_or_path: readFileSync(new URL(wasmUrl)) });
 const png = render_png(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scale: 8 }));
 ```

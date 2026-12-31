@@ -29,7 +29,7 @@ Archive layout:
 | `symbolgen-synth-global.js` | Classic-script dataset engine API (`window.SymbolGenSynth`, asynchronous, loaded on demand). |
 | `symbolgen_synth_bg.wasm` | Dedicated synth WebAssembly binary, about 1.21 MB raw / 514 KB gzip. |
 | `symbolgen_synth_glue.js`, `symbolgen_synth.d.ts`, `symbolgen_synth_bg.wasm.d.ts` | no-modules glue and TypeScript declarations for the synth module. |
-| `package.json` | npm manifest (`symbolgen` package, browser and Node.js export conditions). |
+| `package.json` | npm manifest (`@yushulx/symbolgen` package, browser and Node.js export conditions). |
 
 The engine is single-threaded; no `SharedArrayBuffer`, COOP or COEP headers are required. For
 parallel batch generation run several independent instances in Web Workers.
@@ -110,14 +110,14 @@ matrix; PDF417 and all 2D symbols return their module grid.
 
 Errors are thrown as standard `Error` objects whose message comes from the native engine.
 
-### Node.js (`symbolgen` package)
+### Node.js (`@yushulx/symbolgen` package)
 
 The npm package manifest maps the `node` export condition to `symbolgen.node.mjs`, a Node.js entry
 with the same API as `symbolgen.mjs`. `SymbolGen.init()` reads the packaged `symbolgen_bg.wasm` from
 disk with `node:fs` instead of fetching a URL, so no extra setup is required:
 
 ```js
-import { SymbolGen } from 'symbolgen';
+import { SymbolGen } from '@yushulx/symbolgen';
 import { writeFileSync } from 'node:fs';
 
 const sg = await SymbolGen.init();
@@ -126,10 +126,10 @@ writeFileSync('qr.png', sg.toPng({ symbology: 'qrcode', text: 'HELLO', scale: 8 
 
 `wasmUrl` / `wasmPath` accept a filesystem path, a `file:` or `http(s)` URL, raw wasm bytes (for
 example `readFileSync(...)`) or a compiled `WebAssembly.Module`. The synth module follows the same
-pattern: `import { SymbolGenSynth } from 'symbolgen/synth'` resolves to `symbolgen-synth.node.mjs`
+pattern: `import { SymbolGenSynth } from '@yushulx/symbolgen/synth'` resolves to `symbolgen-synth.node.mjs`
 and generates on the main thread (the browser Worker pool is not used). Node.js 18+ supports the
-ESM entries; CommonJS `require('symbolgen')` works on Node.js 22.12+ (the ESM graph has no
-top-level await). The low-level `symbolgen/wasm` subpath exposes the raw wasm-bindgen exports and
+ESM entries; CommonJS `require('@yushulx/symbolgen')` works on Node.js 22.12+ (the ESM graph has no
+top-level await). The low-level `@yushulx/symbolgen/wasm` subpath exposes the raw wasm-bindgen exports and
 expects an explicit `init({ module_or_path })` in Node.js (see the package `README.md`).
 
 ### Low-level wasm-bindgen exports (`symbolgen.js`)
@@ -270,13 +270,13 @@ python tools/build_npm.py              # cargo build + wasm-bindgen (web + no-mo
 # or: python tools/build_npm.py --skip-build   # reuse existing sdks/web artifacts
 
 node tools/npm_smoke.mjs dist/npm      # npm pack + temp install + Node ESM/CJS/synth smoke test
-cd dist/npm && npm login && npm publish
+cd dist/npm && npm login && npm publish --access public
 ```
 
 The build script checks that `sdks/web/package.json` and `Cargo.toml` carry the same version and
 that every runtime file is listed in the manifest's `files` array. `dist/npm` is self-contained:
 it includes `package.json`, the runtime JS/wasm/type files, `README.md` and the licence files.
-Publishing can also be run from the repository root as `npm publish dist/npm`.
+Publishing can also be run from the repository root as `npm publish dist/npm --access public`.
 
 ## Troubleshooting
 
