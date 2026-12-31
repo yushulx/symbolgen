@@ -369,20 +369,6 @@ pub extern "C" fn symbolgen_template_png(
     })
 }
 
-/// Renders a document template to a vector PDF document.
-#[no_mangle]
-pub extern "C" fn symbolgen_template_pdf(
-    template: *const c_char,
-    req_json: *const c_char,
-    out: *mut SymbolGenBuffer,
-) -> i32 {
-    guard_status(|| {
-        let template = unsafe { read_c_str(template) }?;
-        let req = unsafe { read_c_str(req_json) }?;
-        write_buffer(symbolgen::template_pdf(&template, &req)?, out)
-    })
-}
-
 /// Renders a document template and returns geometry plus metadata as JSON.
 #[no_mangle]
 pub extern "C" fn symbolgen_template_meta(
@@ -414,20 +400,6 @@ pub extern "C" fn symbolgen_mark_png(
         let kind = unsafe { read_c_str(kind) }?;
         let req = unsafe { read_c_str(req_json) }?;
         write_buffer(symbolgen::mark_png(&kind, &req)?, out)
-    })
-}
-
-/// Renders a non-barcode mark to a vector PDF document.
-#[no_mangle]
-pub extern "C" fn symbolgen_mark_pdf(
-    kind: *const c_char,
-    req_json: *const c_char,
-    out: *mut SymbolGenBuffer,
-) -> i32 {
-    guard_status(|| {
-        let kind = unsafe { read_c_str(kind) }?;
-        let req = unsafe { read_c_str(req_json) }?;
-        write_buffer(symbolgen::mark_pdf(&kind, &req)?, out)
     })
 }
 
@@ -823,29 +795,6 @@ mod jni_bridge {
     }
 
     #[no_mangle]
-    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeTemplatePdf(
-        mut env: JNIEnv,
-        _class: JClass,
-        template: JString,
-        request_json: JString,
-    ) -> jbyteArray {
-        let (template, req) = match require_pair(
-            &mut env,
-            &template,
-            "template",
-            &request_json,
-            "requestJson",
-        ) {
-            Ok(v) => v,
-            Err(e) => {
-                set_last_error(&e);
-                return std::ptr::null_mut();
-            }
-        };
-        run_bytes(&mut env, || symbolgen::template_pdf(&template, &req))
-    }
-
-    #[no_mangle]
     pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeTemplateMeta(
         mut env: JNIEnv,
         _class: JClass,
@@ -887,24 +836,6 @@ mod jni_bridge {
             }
         };
         run_bytes(&mut env, || symbolgen::mark_png(&kind, &req))
-    }
-
-    #[no_mangle]
-    pub extern "system" fn Java_com_symbolgen_SymbolGen_nativeMarkPdf(
-        mut env: JNIEnv,
-        _class: JClass,
-        kind: JString,
-        request_json: JString,
-    ) -> jbyteArray {
-        let (kind, req) = match require_pair(&mut env, &kind, "kind", &request_json, "requestJson")
-        {
-            Ok(v) => v,
-            Err(e) => {
-                set_last_error(&e);
-                return std::ptr::null_mut();
-            }
-        };
-        run_bytes(&mut env, || symbolgen::mark_pdf(&kind, &req))
     }
 
     #[no_mangle]
@@ -1976,7 +1907,7 @@ mod synth_abi_tests {
     #[test]
     fn symbolgen_synth_abi_smoke() {
         let version = take_string(symbolgen_synth_version());
-        assert!(version.starts_with("0.2."));
+        assert_eq!(version, env!("CARGO_PKG_VERSION"));
         let names = take_string(symbolgen_synth_barcode_backgrounds());
         assert!(names.contains("concrete"));
 
@@ -2138,17 +2069,6 @@ mod batch_bc_abi_tests {
         let png = take_buffer(png_buf);
         assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
 
-        let mut pdf_buf = SymbolGenBuffer {
-            data: std::ptr::null_mut(),
-            len: 0,
-        };
-        assert_eq!(
-            symbolgen_template_pdf(tpl.as_ptr(), req.as_ptr(), &mut pdf_buf),
-            0
-        );
-        let pdf = take_buffer(pdf_buf);
-        assert!(pdf.starts_with(b"%PDF-1.4") && pdf.ends_with(b"%%EOF\n"));
-
         let meta: serde_json::Value = serde_json::from_str(&take_string(symbolgen_template_meta(
             tpl.as_ptr(),
             req.as_ptr(),
@@ -2183,15 +2103,6 @@ mod batch_bc_abi_tests {
             0
         );
         assert!(take_buffer(mark_png).starts_with(&[0x89, b'P', b'N', b'G']));
-        let mut mark_pdf = SymbolGenBuffer {
-            data: std::ptr::null_mut(),
-            len: 0,
-        };
-        assert_eq!(
-            symbolgen_mark_pdf(kind.as_ptr(), empty.as_ptr(), &mut mark_pdf),
-            0
-        );
-        assert!(take_buffer(mark_pdf).starts_with(b"%PDF-1.4"));
         let mark_meta: serde_json::Value = serde_json::from_str(&take_string(symbolgen_mark_meta(
             kind.as_ptr(),
             empty.as_ptr(),

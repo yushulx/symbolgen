@@ -1,14 +1,12 @@
-# Document templates and PDF export
+# Document templates
 
 SymbolGen ships 12 built-in document and label templates in `symbolgen-render` (re-exported by
-the `symbolgen` facade). Each template takes one JSON request and produces three outputs from the
+the `symbolgen` facade). Each template takes one JSON request and produces two outputs from the
 same layout:
 
 1. **RGBA raster page** (PNG via `png()`), drawn with a self-authored 5x7 bitmap font so no
    third-party font licence is required.
-2. **Vector PDF 1.4 document** (`pdf`), using the standard PDF Type 1 fonts (Helvetica /
-   Helvetica-Bold / Courier) for text and vector rectangles for barcodes, frames and bars.
-3. **Metadata JSON** (`meta`): physical page size, raster size and template-specific fields
+2. **Metadata JSON** (`meta`): physical page size, raster size and template-specific fields
    (barcodes, check digits, sample notices).
 
 Templates never issue live credentials or real IDs: identity, travel and tax-stamp templates carry
@@ -21,13 +19,12 @@ Templates never issue live credentials or real IDs: identity, travel and tax-sta
 | --- | --- | --- | --- | --- |
 | Catalog | `template_catalog()` / `template_catalog_json()` | `symbolgen_template_catalog()` | `template_catalog()` | `symbolgen templates` |
 | PNG | `template_png(name, request_json)` | `symbolgen_template_png(tpl, req, &buf)` | `template_png(tpl, req)` | `symbolgen template <name> -f png` |
-| PDF | `template_pdf(name, request_json)` | `symbolgen_template_pdf(tpl, req, &buf)` | `template_pdf(tpl, req)` | `symbolgen template <name> -f pdf` |
 | Metadata | `template_meta(name, request_json)` | `symbolgen_template_meta(tpl, req)` | `template_meta(tpl, req)` | `symbolgen template <name> -f json` |
 | Direct Rust | `render_template(name, &Value)` / `render_template_json(name, json)` | — | — | — |
 
-Android Java: `SymbolGen.templateCatalog()`, `templatePng()`, `templatePdf()`, `templateMeta()`
+Android Java: `SymbolGen.templateCatalog()`, `templatePng()`, `templateMeta()`
 (JNI bridge). Browser high-level wrappers: `SymbolGen.renderTemplate(template, request)` (classic
-global) and `sg.renderTemplate(template, request)` (ESM) returning `{ ...meta, png, pdf }`.
+global) and `sg.renderTemplate(template, request)` (ESM) returning `{ ...meta, png }`.
 
 ### Request shape
 
@@ -43,7 +40,7 @@ global) and `sg.renderTemplate(template, request)` (ESM) returning `{ ...meta, p
 
 - `fields` holds the template inputs; if `fields` is omitted, the whole request object is treated
   as fields.
-- `dpi` (default `300`) controls raster resolution only; the vector PDF keeps physical mm sizes.
+- `dpi` (default `300`) controls raster resolution.
 - Output metadata from the JSON helpers:
   `{ template, width, height, widthMm, heightMm, dpi, meta }` where `width`/`height` are pixels.
 
@@ -57,7 +54,6 @@ let out = render_template("gs1_shipping_label", &serde_json::json!({
     "fields": { "sscc": "109506000000000017", "widthMm": 100, "heightMm": 150 }
 }))?;
 std::fs::write("label.png", out.png()?)?;       // raster page
-std::fs::write("label.pdf", &out.pdf)?;        // vector PDF
 println!("{}", out.meta);                       // HRI, SSCC, dimensions
 
 // Logos are validated against the symbol's error-correction budget before drawing.
@@ -78,7 +74,7 @@ maps `L`/`M`/`Q`/`H` to the safe coverage percentage. Pass `"allowOverBudget": t
 ```bash
 symbolgen templates
 symbolgen template gs1_shipping_label \
-  --request '{"fields":{"sscc":"109506000000000017"}}' -f pdf -o label.pdf
+  --request '{"fields":{"sscc":"109506000000000017"}}' -f png -o label.png
 symbolgen template bare_symbol \
   --request '{"fields":{"symbology":"qrcode","text":"HELLO","moduleMm":0.8}}' -f png -o qr.png
 symbolgen template mrz_passport_page --request @record.json -f json   # metadata only
@@ -88,35 +84,21 @@ symbolgen template mrz_passport_page --request @record.json -f json   # metadata
 
 ### C example
 
-```c
-SymbolGenBuffer png = {0}, pdf = {0};
-if (symbolgen_template_png("bare_symbol",
-        "{\"fields\":{\"symbology\":\"qrcode\",\"text\":\"HELLO\"}}", &png) == 0) {
-    fwrite(png.data, 1, png.len, stdout);
-    symbolgen_free_buffer(png);
-}
-if (symbolgen_template_pdf("bare_symbol",
-        "{\"fields\":{\"symbology\":\"qrcode\",\"text\":\"HELLO\"}}", &pdf) == 0) {
-    /* vector PDF bytes in pdf.data / pdf.len */
-    symbolgen_free_buffer(pdf);
-}
-```
-
 ### JavaScript example
 
 ```js
-const { png, pdf, width, height, meta } = SymbolGen.renderTemplate('boarding_pass_paper', {
+const { png, width, height, meta } = SymbolGen.renderTemplate('boarding_pass_paper', {
   fields: { record: { passengerName: 'SPECIMEN/PASSENGER', pnr: 'ABC123' } }
 });
 // Raw wasm-bindgen exports are also available:
-// template_png / template_pdf / template_meta / template_catalog
+// template_png / template_meta / template_catalog
 ```
 
 ## Template catalog
 
 | Template id | Default page (mm) | Request fields (defaults in parentheses) | Notes |
 | --- | --- | --- | --- |
-| `bare_symbol` | symbol size + margins | `symbology` (`qrcode`), `text` (`HELLO`), `options` (encoder options object), `marginMm` (`3`), `moduleMm` (matrix `0.8`, linear `0.33`), `heightMm` (`15`, linear bar height), `allowOverBudget` (`false`) | Single symbol with optional logo overlay (`render_template_with_logo`); PDF uses vector modules/bars |
+| `bare_symbol` | symbol size + margins | `symbology` (`qrcode`), `text` (`HELLO`), `options` (encoder options object), `marginMm` (`3`), `moduleMm` (matrix `0.8`, linear `0.33`), `heightMm` (`15`, linear bar height), `allowOverBudget` (`false`) | Single symbol with optional logo overlay (`render_template_with_logo`) |
 | `product_label` | 60 × 40 | `widthMm`, `heightMm`, `name` (`Demo Product 500 g`), `price` (`4.99`), `currency` (`USD`), `symbology` (`ean13`), `text` (`5901234123457`), `options` | Retail shelf label with HRI and price |
 | `gs1_shipping_label` | 100 × 150 | `widthMm`, `heightMm`, `sscc` (`109506000000000017`), `top` HRIs (default `(00)<sscc>(420)12345`), `bottom` HRIs (default `(10)L2601A(17)281130(21)S00000001`), `recipient`, `destination` | Two GS1-128 barcodes, HRI groups, `SPECIMEN` watermark and `TEST LABEL - NOT FOR SHIPMENT` footer |
 | `gs1_sunrise_2027` | 70 × 45 | `widthMm`, `heightMm`, `gtin` (`09506000134352`), `lot` (`L2601A`), `expiry` (`281130`), `serial` (`S00000001`), `name`, `price` | GS1 DataMatrix plus derived EAN-13 and product text |
@@ -141,9 +123,3 @@ MRZ templates:
 - `mrz_band_rect(format, page_width_mm, page_height_mm, margin_mm) -> Option<[f64; 4]>` returns the
   MRZ zone rectangle for a given page size.
 
-### PDF engine
-
-`symbolgen_render::pdf` is a small pure-Rust PDF 1.4 writer (`PdfDocument`, `PdfFont`,
-`PdfAlign`) supporting multi-page documents, vector rectangles/lines, 90°-rotated text and the
-fourteen standard Type 1 fonts. Template and mark outputs already contain a ready-to-save PDF
-document (`%PDF-1.4` … `%%EOF`); no external PDF library is required.

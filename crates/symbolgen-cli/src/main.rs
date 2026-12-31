@@ -28,7 +28,6 @@ enum OutputFormat {
 #[derive(Clone, Copy, Debug, ValueEnum)]
 enum DocFormat {
     Png,
-    Pdf,
     Json,
 }
 
@@ -298,10 +297,6 @@ fn run() -> Result<(), String> {
                     let png = symbolgen::template_png(&template, &req)?;
                     write_output(&png, &output, true)
                 }
-                DocFormat::Pdf => {
-                    let pdf = symbolgen::template_pdf(&template, &req)?;
-                    write_output(&pdf, &output, true)
-                }
                 DocFormat::Json => {
                     let meta = symbolgen::template_meta(&template, &req)?;
                     let json = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
@@ -321,10 +316,6 @@ fn run() -> Result<(), String> {
                     let png = symbolgen::mark_png(&kind, &req)?;
                     write_output(&png, &output, true)
                 }
-                DocFormat::Pdf => {
-                    let pdf = symbolgen::mark_pdf(&kind, &req)?;
-                    write_output(&pdf, &output, true)
-                }
                 DocFormat::Json => {
                     let meta = symbolgen::mark_meta(&kind, &req)?;
                     let json = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;
@@ -343,7 +334,6 @@ fn run() -> Result<(), String> {
                     let png = symbolgen::art_qr_png(&req)?;
                     write_output(&png, &output, true)
                 }
-                DocFormat::Pdf => Err("art QR supports --format png or --format json only".into()),
                 DocFormat::Json => {
                     let meta = symbolgen::art_qr_meta(&req)?;
                     let json = serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?;

@@ -1,10 +1,9 @@
 //! Non-barcode machine-readable marks: MICR, OMR, calibration charts,
 //! print-quality cards, OCR receipts/text blocks, stamps, signatures and
-//! microtext. Every mark renders to RGBA and to a matching vector PDF using a
-//! self-authored built-in font (no third-party font licence required).
+//! microtext. Every mark renders to RGBA and PNG using a self-authored built-in
+//! font (no third-party font licence required).
 
-use crate::pdf::PdfAlign;
-use crate::templates::{Doc, BLACK, GRAY, INK, WHITE};
+use crate::templates::{Doc, TextAlign, BLACK, GRAY, INK, WHITE};
 use crate::{encode_png_image, RgbaImage};
 use serde_json::{json, Value};
 use symbolgen_core::{encode_with_options, EncodeOptions, SymbologyId};
@@ -36,7 +35,6 @@ pub struct MarkOutput {
     pub height_mm: f64,
     pub dpi: f64,
     pub image: RgbaImage,
-    pub pdf: Vec<u8>,
     pub meta: Value,
 }
 
@@ -102,7 +100,6 @@ fn from_doc(kind: &str, doc: Doc, meta: Value) -> MarkOutput {
         height_mm: out.height_mm,
         dpi: out.dpi,
         image: out.image,
-        pdf: out.pdf,
         meta,
     }
 }
@@ -288,22 +285,22 @@ fn render_micr(request: &Value) -> Result<MarkOutput, String> {
         "SPECIMEN - MICR TEST DOCUMENT",
         3.4,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     let bank = str_or(fields, "bankName", "SYMBOLGEN TEST BANK, N.A.");
-    doc.text(8.0, 15.0, &bank, 3.0, INK, PdfAlign::Left, true);
+    doc.text(8.0, 15.0, &bank, 3.0, INK, TextAlign::Left, true);
     doc.text(
         width_mm - 8.0,
         14.5,
         "NOT A NEGOTIABLE INSTRUMENT",
         2.2,
         GRAY,
-        PdfAlign::Right,
+        TextAlign::Right,
         false,
     );
     let payee = str_or(fields, "payee", "PAY TO THE ORDER OF: SPECIMEN PAYEE");
-    doc.text(8.0, 24.0, &payee, 2.8, INK, PdfAlign::Left, false);
+    doc.text(8.0, 24.0, &payee, 2.8, INK, TextAlign::Left, false);
     let date = str_or(fields, "date", "2026-12-30");
     doc.text(
         width_mm - 8.0,
@@ -311,7 +308,7 @@ fn render_micr(request: &Value) -> Result<MarkOutput, String> {
         &format!("DATE {date}"),
         2.8,
         INK,
-        PdfAlign::Right,
+        TextAlign::Right,
         false,
     );
     let memo = str_or(fields, "memo", "TEST MEMO");
@@ -321,7 +318,7 @@ fn render_micr(request: &Value) -> Result<MarkOutput, String> {
         &format!("MEMO {memo}"),
         2.6,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     if !amount.is_empty() {
@@ -332,7 +329,7 @@ fn render_micr(request: &Value) -> Result<MarkOutput, String> {
             &format!("{currency} {amount}"),
             3.4,
             INK,
-            PdfAlign::Right,
+            TextAlign::Right,
             true,
         );
     }
@@ -403,7 +400,7 @@ fn render_omr(request: &Value) -> Result<MarkOutput, String> {
         &title,
         6.0,
         INK,
-        PdfAlign::Center,
+        TextAlign::Center,
         true,
     );
     doc.text(
@@ -412,7 +409,7 @@ fn render_omr(request: &Value) -> Result<MarkOutput, String> {
         "SPECIMEN - FILL BUBBLES COMPLETELY WITH A DARK PENCIL",
         2.6,
         GRAY,
-        PdfAlign::Center,
+        TextAlign::Center,
         false,
     );
     doc.text(
@@ -421,7 +418,7 @@ fn render_omr(request: &Value) -> Result<MarkOutput, String> {
         &format!("NAME: ____________________    ID: ____________________    {seed}"),
         2.4,
         INK,
-        PdfAlign::Center,
+        TextAlign::Center,
         false,
     );
     // Anchor squares.
@@ -460,7 +457,7 @@ fn render_omr(request: &Value) -> Result<MarkOutput, String> {
             &format!("{:>3}", q + 1),
             2.6,
             INK,
-            PdfAlign::Left,
+            TextAlign::Left,
             true,
         );
         let chosen: Option<usize> = provided_answers
@@ -499,7 +496,7 @@ fn render_omr(request: &Value) -> Result<MarkOutput, String> {
                 &letter.to_string(),
                 1.7,
                 GRAY,
-                PdfAlign::Center,
+                TextAlign::Center,
                 false,
             );
             match shape.as_str() {
@@ -594,7 +591,7 @@ fn render_omr(request: &Value) -> Result<MarkOutput, String> {
         "SPECIMEN - SYMBOLGEN OMR TEST SHEET",
         2.2,
         GRAY,
-        PdfAlign::Center,
+        TextAlign::Center,
         false,
     );
     let meta = json!({
@@ -779,16 +776,6 @@ fn render_sfr(request: &Value) -> Result<MarkOutput, String> {
         ],
         [dark[0], dark[1], dark[2], 255],
     );
-    doc.pdf.fill_polygon(
-        doc.page,
-        &[
-            (edge_x(margin), margin),
-            (margin + size, margin),
-            (margin + size, margin + size),
-            (edge_x(margin + size), margin + size),
-        ],
-        dark,
-    );
     let _ = half;
     Ok(from_doc(
         "sfr",
@@ -817,7 +804,7 @@ fn render_grayscale(request: &Value) -> Result<MarkOutput, String> {
         "GRAYSCALE STEP WEDGE + COLOR REFERENCE CHART",
         4.0,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     doc.text(
@@ -826,7 +813,7 @@ fn render_grayscale(request: &Value) -> Result<MarkOutput, String> {
         "SPECIMEN - SYNTHETIC TEST CHART",
         2.2,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     let patch_w = (width - 16.0) / steps as f64;
@@ -842,7 +829,7 @@ fn render_grayscale(request: &Value) -> Result<MarkOutput, String> {
             &format!("{:>3}", level),
             1.9,
             INK,
-            PdfAlign::Center,
+            TextAlign::Center,
             false,
         );
         gray_patches.push(json!({"index": i, "level": level, "xMm": x, "yMm": 18.0, "wMm": patch_w, "hMm": patch_h}));
@@ -893,7 +880,7 @@ fn render_grayscale(request: &Value) -> Result<MarkOutput, String> {
             name,
             2.0,
             INK,
-            PdfAlign::Center,
+            TextAlign::Center,
             false,
         );
         color_meta.push(json!({"index": i, "name": name, "rgb": rgb, "xMm": x, "yMm": y, "wMm": patch2_w, "hMm": patch2_h}));
@@ -984,7 +971,7 @@ fn render_quality_card(request: &Value) -> Result<MarkOutput, String> {
         "PRINT QUALITY GRADIENT CARD (ISO 15416 / 15415 STYLE)",
         4.2,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     doc.text(
@@ -993,7 +980,7 @@ fn render_quality_card(request: &Value) -> Result<MarkOutput, String> {
         &format!("{symbology}  payload {payload}  -  SPECIMEN"),
         2.4,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     let mut cells = Vec::new();
@@ -1069,7 +1056,7 @@ fn render_quality_card(request: &Value) -> Result<MarkOutput, String> {
                 ),
                 1.9,
                 INK,
-                PdfAlign::Center,
+                TextAlign::Center,
                 false,
             );
             cells.push(json!({
@@ -1085,7 +1072,7 @@ fn render_quality_card(request: &Value) -> Result<MarkOutput, String> {
         "SPECIMEN - GRADIENT ARRAY FOR SCANNER LIMIT TESTING",
         2.0,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     Ok(from_doc(
@@ -1144,7 +1131,7 @@ fn render_text_block(request: &Value) -> Result<MarkOutput, String> {
     let mut doc = Doc::new(width_mm, height_mm, dpi, [255, 255, 255, 255]);
     let mut y = margin;
     for line in &lines {
-        doc.text(margin, y, line, size_mm, INK, PdfAlign::Left, false);
+        doc.text(margin, y, line, size_mm, INK, TextAlign::Left, false);
         y += line_h;
     }
     Ok(from_doc(
@@ -1224,11 +1211,11 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
                     text,
                     size_mm,
                     INK,
-                    PdfAlign::Center,
+                    TextAlign::Center,
                     bold,
                 );
             } else {
-                doc.text(margin, y, text, size_mm, INK, PdfAlign::Left, bold);
+                doc.text(margin, y, text, size_mm, INK, TextAlign::Left, bold);
             }
             lines_meta.push(text.to_string());
             y_cell.set(y + line_h);
@@ -1384,25 +1371,6 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         [color[0], color[1], color[2], 255],
         true,
     );
-    // Mirror the top arc text into the PDF as rotated glyphs.
-    let count = top_text.chars().count() as f64;
-    let start = -std::f64::consts::FRAC_PI_2 - step * (count - 1.0) / 2.0;
-    for (i, ch) in top_text.chars().enumerate() {
-        if ch == ' ' {
-            continue;
-        }
-        let angle = start + step * i as f64;
-        doc.pdf.text_rotated(
-            doc.page,
-            cx + top_radius * angle.cos(),
-            cy + top_radius * angle.sin(),
-            &ch.to_string(),
-            crate::pdf::PdfFont::HelveticaBold,
-            top_glyph * 72.0 / 25.4,
-            color,
-            angle + std::f64::consts::FRAC_PI_2,
-        );
-    }
     let bottom_radius = r - 5.4;
     let bottom_glyph = fit_glyph(&bottom_text, bottom_radius);
     let step_b = (bottom_glyph * 6.0 / 7.0) / bottom_radius;
@@ -1417,24 +1385,6 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         [color[0], color[1], color[2], 255],
         false,
     );
-    let count_b = bottom_text.chars().count() as f64;
-    let start_b = std::f64::consts::FRAC_PI_2 + step_b * (count_b - 1.0) / 2.0;
-    for (i, ch) in bottom_text.chars().enumerate() {
-        if ch == ' ' {
-            continue;
-        }
-        let angle = start_b - step_b * i as f64;
-        doc.pdf.text_rotated(
-            doc.page,
-            cx + bottom_radius * angle.cos(),
-            cy + bottom_radius * angle.sin(),
-            &ch.to_string(),
-            crate::pdf::PdfFont::Helvetica,
-            bottom_glyph * 72.0 / 25.4,
-            color,
-            angle - std::f64::consts::FRAC_PI_2,
-        );
-    }
     // Decorative stars on the left and right.
     for side in [-1.0f64, 1.0] {
         let sx = cx + side * (r - 4.9);
@@ -1445,7 +1395,6 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
                 .collect::<Vec<_>>(),
             [color[0], color[1], color[2], 255],
         );
-        doc.pdf.fill_polygon(doc.page, &pts, color);
     }
     let center_avail = 2.0 * (r - 8.6);
     let center_count = center_text.chars().count().max(1) as f64;
@@ -1456,7 +1405,7 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         &center_text,
         center_glyph,
         color,
-        PdfAlign::Center,
+        TextAlign::Center,
         true,
     );
     doc.text(
@@ -1465,7 +1414,7 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         &center_sub,
         2.4,
         color,
-        PdfAlign::Center,
+        TextAlign::Center,
         true,
     );
     let underline = (center_count * center_glyph * 6.0 / 7.0 * 0.3).clamp(4.0, 8.5);
@@ -1575,7 +1524,7 @@ fn render_microtext(request: &Value) -> Result<MarkOutput, String> {
         let content = text.repeat(repeat);
         let content: String = content.chars().take(avail_chars).collect();
         let y = margin + line as f64 * line_gap;
-        doc.text(margin, y, &content, char_h, ink, PdfAlign::Left, false);
+        doc.text(margin, y, &content, char_h, ink, TextAlign::Left, false);
         line_meta.push(json!({"yMm": y, "chars": content.chars().count(), "text": content}));
     }
     doc.text(
@@ -1584,7 +1533,7 @@ fn render_microtext(request: &Value) -> Result<MarkOutput, String> {
         "MICROTEXT - READABLE AT 600 DPI",
         1.6,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     Ok(from_doc(

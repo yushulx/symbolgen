@@ -10,7 +10,7 @@ WebAssembly without C toolchain dependencies.
 | --- | --- |
 | **Getting started** (this page) | SDK downloads, archive layout, checksum verification, quick start |
 | [Supported symbols and constants](api/symbologies.md) | All 60 symbology identifiers, Rust variants, C macros and the 12 payload/document profiles including MRZ |
-| [Document templates and PDF export](api/templates.md) | 12 label/card/MRZ/tax-stamp templates, vector PDF 1.4 export, logo budget checks |
+| [Document templates](api/templates.md) | 12 label/card/MRZ/tax-stamp templates, PNG output, logo budget checks |
 | [Non-barcode marks](api/marks.md) | MICR, OMR, calibration charts, print-quality card, OCR receipt, stamp, signature, microtext |
 | [C ABI reference](api/c-abi.md) | Every exported C function, struct ownership, error handling, request JSON |
 | [Rust API reference](api/rust.md) | Facade functions, `EncodeOptions`, `RenderOptions`, `Symbol` IR, payload API, synth feature |
@@ -64,7 +64,7 @@ Invoke-WebRequest -Uri https://github.com/yushulx/symbolgen/releases/latest/down
 Expand-Archive .\symbolgen-windows-x64.zip -DestinationPath symbolgen
 ```
 
-Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.2.3`).
+Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.3.0`).
 Archives are written with fixed timestamps so identical inputs produce identical files and stable
 checksums.
 

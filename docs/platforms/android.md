@@ -116,10 +116,8 @@ messages are per thread.
 | `templateCatalog()` | `String` | Document template catalog JSON. |
 | `markCatalog()` | `String` | Non-barcode mark catalog JSON. |
 | `templatePng(template, requestJson)` | `byte[]` | Template page PNG bytes. |
-| `templatePdf(template, requestJson)` | `byte[]` | Template page vector PDF bytes. |
 | `templateMeta(template, requestJson)` | `String` | Template geometry and metadata JSON. |
 | `markPng(kind, requestJson)` | `byte[]` | Mark PNG bytes. |
-| `markPdf(kind, requestJson)` | `byte[]` | Mark vector PDF bytes. |
 | `markMeta(kind, requestJson)` | `String` | Mark geometry, truth data and metadata JSON. |
 | `artQrPng(requestJson)` | `byte[]` | Stylised art QR PNG bytes. |
 | `artQrMeta(requestJson)` | `String` | Art QR geometry and scannability report JSON. |

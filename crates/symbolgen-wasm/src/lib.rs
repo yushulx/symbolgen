@@ -173,12 +173,6 @@ pub fn template_png(template: &str, request_json: &str) -> Result<Vec<u8>, JsVal
     symbolgen::template_png(template, request_json).map_err(js_error)
 }
 
-/// Renders a document template to a vector PDF document.
-#[wasm_bindgen]
-pub fn template_pdf(template: &str, request_json: &str) -> Result<Vec<u8>, JsValue> {
-    symbolgen::template_pdf(template, request_json).map_err(js_error)
-}
-
 /// Renders a document template and returns geometry plus metadata as JSON.
 #[wasm_bindgen]
 pub fn template_meta(template: &str, request_json: &str) -> Result<String, JsValue> {
@@ -191,12 +185,6 @@ pub fn template_meta(template: &str, request_json: &str) -> Result<String, JsVal
 #[wasm_bindgen]
 pub fn mark_png(kind: &str, request_json: &str) -> Result<Vec<u8>, JsValue> {
     symbolgen::mark_png(kind, request_json).map_err(js_error)
-}
-
-/// Renders a non-barcode mark to a vector PDF document.
-#[wasm_bindgen]
-pub fn mark_pdf(kind: &str, request_json: &str) -> Result<Vec<u8>, JsValue> {
-    symbolgen::mark_pdf(kind, request_json).map_err(js_error)
 }
 
 /// Renders a non-barcode mark and returns geometry plus metadata as JSON.

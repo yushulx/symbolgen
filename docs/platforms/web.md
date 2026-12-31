@@ -66,7 +66,7 @@ Works directly with `<script type="module">` and without a bundler:
 
   // Document templates, non-barcode marks and art QR.
   const label = sg.renderTemplate('gs1_shipping_label', { fields: { sscc: '109506000000000017' } });
-  console.log(label.widthMm, label.pdf.length, label.png.length);
+  console.log(label.widthMm, label.png.length);
   const sheet = sg.renderMark('omr', { fields: { questions: 12 } });
   console.log(sheet.meta.answers.length);
   const art = sg.renderArtQr({ text: 'https://example.com', shape: 'rounded' });
@@ -83,8 +83,8 @@ Works directly with `<script type="module">` and without a bundler:
 | `listSymbologies()` | string array | The 60 supported symbology names. |
 | `templateCatalog()` | array | Document template metadata (`{ id, description }`). |
 | `markCatalog()` | array | Non-barcode mark metadata (`{ id, description }`). |
-| `renderTemplate(template, request)` | object | `{ ...templateMeta, png: Uint8Array, pdf: Uint8Array }`. |
-| `renderMark(kind, request)` | object | `{ ...markMeta, png: Uint8Array, pdf: Uint8Array }`. |
+| `renderTemplate(template, request)` | object | `{ ...templateMeta, png: Uint8Array }`. |
+| `renderMark(kind, request)` | object | `{ ...markMeta, png: Uint8Array }`. |
 | `renderArtQr(request)` | object | `{ ...artQrMeta, png: Uint8Array }` with the scannability report. |
 | `encode(request)` | `SymbolGenSymbol` | `request` carries `symbology`, `text` and options. |
 | `toPng(request)`, `toSvg(request)`, `toRgba(request)`, `matrix(request)` | `Uint8Array`, string, `{width,height,data}`, `{width,height,modules}` | One-shot encode and render. |
@@ -136,11 +136,9 @@ const svg = render_svg(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scal
 | `payload_profiles()` | — | JSON string |
 | `template_catalog()` | — | JSON string |
 | `template_png(template, request_json)` | strings | `Uint8Array` |
-| `template_pdf(template, request_json)` | strings | `Uint8Array` |
 | `template_meta(template, request_json)` | strings | JSON string |
 | `mark_catalog()` | — | JSON string |
 | `mark_png(kind, request_json)` | strings | `Uint8Array` |
-| `mark_pdf(kind, request_json)` | strings | `Uint8Array` |
 | `mark_meta(kind, request_json)` | strings | JSON string |
 | `art_qr_png(request_json)` | JSON string | `Uint8Array` |
 | `art_qr_meta(request_json)` | JSON string | JSON string |
@@ -149,10 +147,10 @@ const svg = render_svg(JSON.stringify({ symbology: 'qrcode', text: 'HELLO', scal
 
 For pages without a module loader, `symbolgen-global.js` exposes a synchronous global `SymbolGen`
 object. It loads `symbolgen_glue.js` and `symbolgen_bg.wasm` synchronously from the same directory
-as the script; query string parameters such as `?v=0.2.3` are forwarded to both requests.
+as the script; query string parameters such as `?v=0.3.0` are forwarded to both requests.
 
 ```html
-<script src="./vendor/symbolgen/symbolgen-global.js?v=0.2.3"></script>
+<script src="./vendor/symbolgen/symbolgen-global.js?v=0.3.0"></script>
 <script>
   SymbolGen.toCanvas('barcode', {
     symbology: 'gs1-128',
@@ -181,7 +179,7 @@ as the script; query string parameters such as `?v=0.2.3` are forwarded to both 
 | `listSymbologies()` | Array of the 60 supported symbology names. |
 | `version` (property) | Library version string. |
 | `payloadProfiles()`, `validatePayload(profile, fields)`, `buildPayload(profile, fields)`, `parsePayload(profile, raw)`, `applyFix(fields, fix)`, `expectedFields(profile, fields)` | Payload profile helpers matching the ESM wrapper. |
-| `templateCatalog()`, `markCatalog()`, `renderTemplate(template, request)`, `renderMark(kind, request)`, `renderArtQr(request)` | Template/mark/art QR helpers matching the ESM wrapper (`renderTemplate`/`renderMark` return `{ ...meta, png, pdf }`). |
+| `templateCatalog()`, `markCatalog()`, `renderTemplate(template, request)`, `renderMark(kind, request)`, `renderArtQr(request)` | Template/mark/art QR helpers matching the ESM wrapper (`renderTemplate`/`renderMark` return `{ ...meta, png }`). |
 
 Requests use the same flat object as every other SymbolGen binding: `symbology`, `text` and
 option keys (`scale`, `height`, `ecLevel`, `includetext`, `paddingwidth`, `backgroundcolor`, ...).
@@ -193,7 +191,7 @@ See the [C ABI reference](../api/c-abi.md#request-json) for the full option list
 - **MIME type**: serve `.wasm` as `application/wasm`. IIS, nginx, Apache, GitHub Pages and most
   static hosts already do. If the file is returned as `text/plain` or HTML, wasm compilation fails;
   check the Network panel for `symbolgen_bg.wasm`.
-- **Caching**: use a version query (`symbolgen-global.js?v=0.2.3`, `symbolgen.mjs?v=0.2.3`) or
+- **Caching**: use a version query (`symbolgen-global.js?v=0.3.0`, `symbolgen.mjs?v=0.3.0`) or
   immutable hashed filenames and update it when you replace the files. The ESM wrapper can pass
   `wasmUrl` with your own version.
 - **No COOP/COEP or threads**: the binary is single-threaded. Multi-threaded batch work is done

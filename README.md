@@ -6,8 +6,8 @@ SymbolGen is a pure-Rust, cross-platform generator for machine-readable marks an
 payloads. It encodes barcodes (1D, stacked and 2D), builds and validates structured payloads
 (GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard, NDEF, HIBCC, ISBT 128, UIC 918.3), renders
 symbols to RGBA, PNG, SVG and raw module matrices, lays out 12 document/label templates and 14
-non-barcode marks (MICR, OMR, calibration cards, receipts, stamps) with vector PDF export and
-Art QR scannability reports, and synthesizes reproducible degraded test datasets with benchmark
+non-barcode marks (MICR, OMR, calibration cards, receipts, stamps) and Art QR scannability
+reports, and synthesizes reproducible degraded test datasets with benchmark
 ground truth.
 
 The workspace builds for Windows, Linux, macOS, Android, iOS and WebAssembly
@@ -31,7 +31,7 @@ for every `vX.Y.Z` tag. The links below always resolve to the newest release:
 Documentation: [docs/README.md](docs/README.md) ·
 [Supported symbols & constants](docs/api/symbologies.md) · [C ABI](docs/api/c-abi.md) ·
 [Rust API](docs/api/rust.md) · [CLI](docs/api/cli.md) ·
-[Payload profiles](docs/api/payload-profiles.md) · [Templates & PDF](docs/api/templates.md) ·
+[Payload profiles](docs/api/payload-profiles.md) · [Templates](docs/api/templates.md) ·
 [Marks](docs/api/marks.md) · [Synthetic datasets](docs/api/synth.md) ·
 [Architecture](docs/ARCHITECTURE.md).
 
@@ -40,7 +40,7 @@ Documentation: [docs/README.md](docs/README.md) ·
 | Crate | Purpose |
 | --- | --- |
 | `symbolgen-core` | Symbology encoders and the structure-annotated `Symbol` IR |
-| `symbolgen-render` | RGBA/PNG/SVG/PDF renderers, 12 document templates, 14 non-barcode marks, Art QR, MRZ layout, logo budget, built-in bitmap font |
+| `symbolgen-render` | RGBA/PNG/SVG renderers, 12 document templates, 14 non-barcode marks, Art QR, MRZ layout, logo budget, built-in bitmap font |
 | `symbolgen-payload` | Structured payload profiles: GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard, NDEF, HIBCC, ISBT 128, UIC 918.3 |
 | `symbolgen-synth` | Deterministic scene synthesis, degradations and benchmark datasets (`barcode-benchmark/1.0`, `mrz-benchmark/1.0`, tax-stamp scenes) |
 | `symbolgen` | Facade tying core, render and payload together; `synth` feature re-exports `symbolgen-synth` |
@@ -123,7 +123,7 @@ Flat JSON requests are accepted by the facade, CLI, C ABI and WASM layers. A req
 { "symbology": "qrcode", "text": "HELLO", "scale": 8, "paddingwidth": 4 }
 ```
 
-## Templates, marks and PDF
+## Templates and marks
 
 `symbolgen-render` adds document layout on top of the encoders:
 
@@ -134,7 +134,6 @@ let label = render_template("gs1_shipping_label", &serde_json::json!({
     "fields": { "sscc": "109506000000000017", "widthMm": 100, "heightMm": 150 }
 }))?;
 std::fs::write("label.png", label.png()?)?;   // RGBA raster page
-std::fs::write("label.pdf", &label.pdf)?;    // vector PDF 1.4
 ```
 
 - 12 templates: `bare_symbol`, `product_label`, `gs1_shipping_label`, `gs1_sunrise_2027`,
@@ -154,8 +153,8 @@ std::fs::write("label.pdf", &label.pdf)?;    // vector PDF 1.4
 `crates/symbolgen-wasm` exports `encode_json`, `render_png`, `render_svg`, `render_rgba`,
 `module_matrix`, the payload functions (`payload_validate`, `payload_build`, `payload_parse`,
 `payload_apply_fix`, `payload_expected`, `payload_profiles`) and the batch B/C surfaces
-(`template_catalog`, `template_png`, `template_pdf`, `template_meta`, `mark_catalog`, `mark_png`,
-`mark_pdf`, `mark_meta`, `art_qr_png`, `art_qr_meta`).
+(`template_catalog`, `template_png`, `template_meta`, `mark_catalog`, `mark_png`, `mark_meta`,
+`art_qr_png`, `art_qr_meta`).
 
 The JavaScript API recommended for new code is the native ESM wrapper in `sdks/web/`:
 
@@ -275,7 +274,7 @@ cargo run -p symbolgen-cli -- encode -s code128 -t ABC123 --options '{"height":1
 cargo run -p symbolgen-cli -- payload build -p vin --fields '{"wmi":"1HG","vds":"CM826","year":"2003","plant":"A","serial":"004352"}'
 cargo run -p symbolgen-cli -- payload validate -p gs1 --fields '{"gtin":"09506000134352","lot":"L2601A"}'
 cargo run -p symbolgen-cli -- dataset barcode --seed monday --samples 4 --preset mixed --zip barcode-stress.zip
-cargo run -p symbolgen-cli -- template gs1_shipping_label --request '{"fields":{"sscc":"109506000000000017"}}' -f pdf -o label.pdf
+cargo run -p symbolgen-cli -- template gs1_shipping_label --request '{"fields":{"sscc":"109506000000000017"}}' -f png -o label.png
 cargo run -p symbolgen-cli -- mark omr --request '{"fields":{"questions":20}}' -f png -o omr.png
 cargo run -p symbolgen-cli -- art-qr --request '{"text":"https://example.com"}' -f png -o art.png
 ```

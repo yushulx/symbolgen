@@ -203,7 +203,7 @@ OCR-B, pass the returned string to any 2D symbology, for example
 - **SVG, PNG, RGBA and core module matrices** for every symbology: see
   [rust.md](rust.md), [c-abi.md](c-abi.md), [cli.md](cli.md) and the platform guides under
   `docs/platforms/`.
-- **Document templates and vector PDF export** (labels, cards, boarding passes, MRZ pages,
+- **Document templates** (labels, cards, boarding passes, MRZ pages,
   tax-stamp labels, logo budget checks): see [templates.md](templates.md).
 - **Non-barcode marks** (MICR, OMR, calibration charts, quality cards, receipts, stamps,
   signatures, microtext): see [marks.md](marks.md).

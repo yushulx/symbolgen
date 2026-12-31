@@ -75,8 +75,6 @@ try {
   const templateReq = JSON.stringify({ fields: { symbology: 'qrcode', text: 'HELLO' } });
   const templatePng = wasm.template_png('bare_symbol', templateReq);
   assert(templatePng instanceof Uint8Array && templatePng[0] === 0x89, 'template_png failed');
-  const templatePdf = wasm.template_pdf('bare_symbol', templateReq);
-  assert(templatePdf.length > 100 && templatePdf[0] === 0x25 && templatePdf[1] === 0x50, 'template_pdf failed');
   const templateMeta = JSON.parse(wasm.template_meta('bare_symbol', templateReq));
   assert(templateMeta.template === 'bare_symbol' && templateMeta.width > 50, 'template_meta failed');
 
@@ -84,8 +82,6 @@ try {
   assert(Array.isArray(marks) && marks.length === 14, 'expected 14 marks');
   const markPng = wasm.mark_png('micr', '{}');
   assert(markPng instanceof Uint8Array && markPng[0] === 0x89, 'mark_png failed');
-  const markPdf = wasm.mark_pdf('micr', '{}');
-  assert(markPdf.length > 100 && markPdf[0] === 0x25 && markPdf[1] === 0x50, 'mark_pdf failed');
   const markMeta = JSON.parse(wasm.mark_meta('micr', '{}'));
   assert(markMeta.kind === 'micr' && markMeta.meta.routingValid === true, 'mark_meta failed');
 

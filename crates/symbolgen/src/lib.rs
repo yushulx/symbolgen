@@ -187,12 +187,6 @@ pub fn template_png(template: &str, request_json: &str) -> Result<Vec<u8>, Strin
     render_template(template, &request)?.png()
 }
 
-/// Renders a document template to a vector PDF document.
-pub fn template_pdf(template: &str, request_json: &str) -> Result<Vec<u8>, String> {
-    let request = parse_json_request(request_json, "template")?;
-    Ok(render_template(template, &request)?.pdf)
-}
-
 /// Renders a document template and returns dimensions plus metadata as JSON.
 pub fn template_meta(template: &str, request_json: &str) -> Result<Value, String> {
     let request = parse_json_request(request_json, "template")?;
@@ -204,12 +198,6 @@ pub fn template_meta(template: &str, request_json: &str) -> Result<Value, String
 pub fn mark_png(kind: &str, request_json: &str) -> Result<Vec<u8>, String> {
     let request = parse_json_request(request_json, "mark")?;
     render_mark(kind, &request)?.png()
-}
-
-/// Renders a non-barcode mark to a vector PDF document.
-pub fn mark_pdf(kind: &str, request_json: &str) -> Result<Vec<u8>, String> {
-    let request = parse_json_request(request_json, "mark")?;
-    Ok(render_mark(kind, &request)?.pdf)
 }
 
 /// Renders a non-barcode mark and returns dimensions plus metadata as JSON.

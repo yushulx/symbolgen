@@ -9,9 +9,9 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-symbolgen-core = { path = "../symbolgen-core", version = "0.2.3" }
-symbolgen-render = { path = "../symbolgen-render", version = "0.2.3" }
-symbolgen-payload = { path = "../symbolgen-payload", version = "0.2.3" }
+symbolgen-core = { path = "../symbolgen-core", version = "0.3.0" }
+symbolgen-render = { path = "../symbolgen-render", version = "0.3.0" }
+symbolgen-payload = { path = "../symbolgen-payload", version = "0.3.0" }
 serde.workspace = true
 serde_json.workspace = true
 png.workspace = true

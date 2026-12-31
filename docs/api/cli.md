@@ -204,22 +204,22 @@ symbolgen payload fix -f '{"vin":"1HGCM82643A004352"}' -x '{"action":"setVin","v
 
 ## `symbolgen template`
 
-Renders one of the built-in document/label templates to PNG, vector PDF or metadata JSON:
+Renders one of the built-in document/label templates to PNG or metadata JSON:
 
 ```bash
-symbolgen template <TEMPLATE> [--request <JSON|@file|-|stdin>] [--format png|pdf|json] [--output <FILE>]
+symbolgen template <TEMPLATE> [--request <JSON|@file|-|stdin>] [--format png|json] [--output <FILE>]
 ```
 
 ```bash
 symbolgen template gs1_shipping_label \
-  --request '{"fields":{"sscc":"109506000000000017"}}' -f pdf -o label.pdf
+  --request '{"fields":{"sscc":"109506000000000017"}}' -f png -o label.png
 symbolgen template bare_symbol \
   --request '{"fields":{"symbology":"qrcode","text":"HELLO","moduleMm":0.8}}' -f png -o qr.png
 symbolgen template mrz_passport_page --request @record.json -f json
 ```
 
 `--request` takes inline JSON, `@file.json` to read a file, or `-`/omitted to read stdin. Binary
-formats (`png`, `pdf`) require `--output`. `--format json` prints `{ template, width, height,
+binary format (`png`) requires `--output`. `--format json` prints `{ template, width, height,
 widthMm, heightMm, dpi, meta }`. Template ids and request fields are listed in
 [templates.md](templates.md).
 
@@ -230,7 +230,7 @@ text block, stamp, signature, microtext):
 
 ```bash
 symbolgen mark micr --request '{"fields":{"routing":"021000021","account":"1234567890"}}' -f png -o check.png
-symbolgen mark omr --request '{"fields":{"questions":20,"options":4,"seed":"exam-1"}}' -f pdf -o sheet.pdf
+symbolgen mark omr --request '{"fields":{"questions":20,"options":4,"seed":"exam-1"}}' -f png -o sheet.png
 symbolgen mark quality_card --request @card.json -f json
 ```
 
@@ -248,7 +248,7 @@ symbolgen art-qr --request '{"text":"https://example.com","logoSizePercent":20}'
 ```
 
 `--format png` or `--format json` (geometry + `report` with `scannable`, `ok`, `warnings`,
-`contrastRatio`, `logo` budget verdicts); `pdf` is not supported for art QR.
+`contrastRatio`, `logo` budget verdicts).
 
 ## `symbolgen templates`
 

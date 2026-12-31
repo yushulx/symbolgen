@@ -4,9 +4,9 @@
 
 use serde_json::json;
 use symbolgen::{
-    art_qr_meta, art_qr_png, encode_with_options, mark_catalog, mark_meta, mark_pdf, mark_png,
-    template_catalog, template_meta, template_pdf, template_png, EncodeOptions, SymbologyId,
-    MARK_NAMES, SYMBOLOGY_NAMES, TEMPLATE_NAMES,
+    art_qr_meta, art_qr_png, encode_with_options, mark_catalog, mark_meta, mark_png,
+    template_catalog, template_meta, template_png, EncodeOptions, SymbologyId, MARK_NAMES,
+    SYMBOLOGY_NAMES, TEMPLATE_NAMES,
 };
 
 fn assert_png(bytes: &[u8]) {
@@ -14,11 +14,6 @@ fn assert_png(bytes: &[u8]) {
         bytes.starts_with(&[0x89, b'P', b'N', b'G']),
         "expected PNG signature"
     );
-}
-
-fn assert_pdf(bytes: &[u8]) {
-    assert!(bytes.starts_with(b"%PDF-1.4"), "expected PDF header");
-    assert!(bytes.ends_with(b"%%EOF\n"), "expected PDF trailer");
 }
 
 #[test]
@@ -64,12 +59,10 @@ fn catalogs_cover_batch_b_and_c() {
 }
 
 #[test]
-fn template_surface_returns_png_pdf_and_meta() {
+fn template_surface_returns_png_and_meta() {
     let request = json!({"fields": {"symbology": "qrcode", "text": "HELLO"}}).to_string();
     let png = template_png("bare_symbol", &request).unwrap();
     assert_png(&png);
-    let pdf = template_pdf("bare_symbol", &request).unwrap();
-    assert_pdf(&pdf);
     let meta = template_meta("bare_symbol", &request).unwrap();
     assert_eq!(meta["template"], "bare_symbol");
     assert!(meta["width"].as_u64().unwrap() > 50);
@@ -91,11 +84,9 @@ fn template_surface_returns_png_pdf_and_meta() {
 }
 
 #[test]
-fn mark_surface_returns_png_pdf_and_meta() {
+fn mark_surface_returns_png_and_meta() {
     let png = mark_png("micr", "{}").unwrap();
     assert_png(&png);
-    let pdf = mark_pdf("micr", "{}").unwrap();
-    assert_pdf(&pdf);
     let meta = mark_meta("micr", "{}").unwrap();
     assert_eq!(meta["kind"], "micr");
     assert_eq!(meta["meta"]["routingValid"], true);

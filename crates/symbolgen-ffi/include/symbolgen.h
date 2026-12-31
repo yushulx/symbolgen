@@ -123,13 +123,6 @@ int32_t symbolgen_template_png(const char *template_,
                                struct SymbolGenBuffer *out);
 
 /**
- * Renders a document template to a vector PDF document.
- */
-int32_t symbolgen_template_pdf(const char *template_,
-                               const char *req_json,
-                               struct SymbolGenBuffer *out);
-
-/**
  * Renders a document template and returns geometry plus metadata as JSON.
  */
 char *symbolgen_template_meta(const char *template_, const char *req_json);
@@ -143,11 +136,6 @@ char *symbolgen_mark_catalog(void);
  * Renders a non-barcode mark to PNG bytes.
  */
 int32_t symbolgen_mark_png(const char *kind, const char *req_json, struct SymbolGenBuffer *out);
-
-/**
- * Renders a non-barcode mark to a vector PDF document.
- */
-int32_t symbolgen_mark_pdf(const char *kind, const char *req_json, struct SymbolGenBuffer *out);
 
 /**
  * Renders a non-barcode mark and returns geometry plus metadata as JSON.

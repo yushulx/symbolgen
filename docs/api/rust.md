@@ -106,12 +106,12 @@ MRZ datasets (`symbolgen_synth::mrz::MrzDataset`) and tax-stamp scenes
 | `encode_request_value / encode_request_json` | Encode from a JSON `Value` or string. |
 | `render_request_rgba / render_request_png / render_request_svg` | Encode and render from a flat JSON request string. |
 | `module_matrix_json(&str) -> Result<ModuleMatrix, String>` | Core module matrix from a flat JSON request. |
-| `template_png / template_pdf / template_meta` | Render a document template from a JSON request string (see [templates.md](templates.md)). |
+| `template_png / template_meta` | Render a document template from a JSON request string (see [templates.md](templates.md)). |
 | `template_catalog / template_catalog_json` | Template ids and descriptions. |
-| `mark_png / mark_pdf / mark_meta` | Render a non-barcode mark from a JSON request string (see [marks.md](marks.md)). |
+| `mark_png / mark_meta` | Render a non-barcode mark from a JSON request string (see [marks.md](marks.md)). |
 | `mark_catalog / mark_catalog_json` | Mark ids and descriptions. |
 | `art_qr_png / art_qr_meta` | Render a stylised art QR and return its scannability report JSON (`render_art_qr`, `render_art_qr_json`, `render_art_qr_with_logo` and `ArtQrOptions` are re-exported as well). |
-| `render_template / render_mark` | Direct Rust entry points returning `TemplateOutput` / `MarkOutput` (RGBA image, `pdf` bytes, `meta` JSON, `png()` helper). |
+| `render_template / render_mark` | Direct Rust entry points returning `TemplateOutput` / `MarkOutput` (RGBA image, `meta` JSON, `png()` helper). |
 
 `EncodeResult<T>` is `Result<T, EncodeError>`. `EncodeError` implements `Display` and
 `std::error::Error` and distinguishes empty input, invalid length, invalid character, invalid
@@ -225,7 +225,7 @@ Field names and examples for every profile are documented in
 (`gs1::parse_digital_link_uri`, the `digitalLink` object of `gs1::parse`) and `Art QR`
 (`symbolgen_render::art_qr`).
 
-## Templates, marks, PDF and art QR
+## Templates, marks and art QR
 
 ```rust
 use symbolgen_render::templates::render_template;
@@ -236,7 +236,6 @@ let label = render_template("gs1_shipping_label", &serde_json::json!({
     "fields": { "sscc": "109506000000000017" }
 }))?;
 std::fs::write("label.png", label.png()?)?;
-std::fs::write("label.pdf", &label.pdf)?;             // vector PDF 1.4
 
 let sheet = render_mark("omr", &serde_json::json!({ "fields": { "questions": 12 } }))?;
 let art = render_art_qr("https://example.com", &ArtQrOptions::default())?;
@@ -253,5 +252,5 @@ let meta = symbolgen::art_qr_meta(r#"{"text":"https://example.com"}"#)?;
   after checking the QR/Data Matrix error-correction budget (`logo::evaluate_logo_budget`), and
   `render_art_qr_with_logo(text, &ArtQrOptions, Some(&logo))` does the same for art QR.
 - `mrz_layout` exposes the ICAO 9303 pitch/line-height constants and MRZ band helpers;
-  `canvas::Canvas` and `pdf::PdfDocument` are the underlying drawing primitives.
+  `canvas::Canvas` is the underlying drawing primitive.
 - See [templates.md](templates.md) and [marks.md](marks.md) for the full catalogs.

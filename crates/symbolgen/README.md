@@ -10,7 +10,7 @@ Pure-Rust cross-platform generator for barcodes, 2D codes, MRZ and machine-reada
 - Structure-annotated `Symbol` IR (`segments`, `codewords`, Reed-Solomon blocks, module matrix)
 - Structured payload profiles: GS1, AAMVA, BCBP, EMV (MPM and CPM), VIN, MRZ, Tax Stamp, vCard,
   NDEF, HIBCC, ISBT 128, UIC 918.3
-- RGBA, PNG, SVG and vector PDF rendering, 12 document templates, 14 non-barcode marks, Art QR
+- RGBA, PNG and SVG rendering, 12 document templates, 14 non-barcode marks, Art QR
   with scannability reports and logo budget checks
 - Optional `synth` feature: deterministic degraded datasets and scene synthesis
   (`symbolgen-synth`)
@@ -57,7 +57,7 @@ C ABI and WebAssembly layers.
 
 - [Repository and full documentation](https://github.com/yushulx/symbolgen)
 - [Supported symbologies](https://github.com/yushulx/symbolgen/blob/main/docs/api/symbologies.md)
-- [Templates and PDF](https://github.com/yushulx/symbolgen/blob/main/docs/api/templates.md)
+- [Templates](https://github.com/yushulx/symbolgen/blob/main/docs/api/templates.md)
 - [Non-barcode marks](https://github.com/yushulx/symbolgen/blob/main/docs/api/marks.md)
 - [Rust API](https://github.com/yushulx/symbolgen/blob/main/docs/api/rust.md)
 - [Payload profiles](https://github.com/yushulx/symbolgen/blob/main/docs/api/payload-profiles.md)

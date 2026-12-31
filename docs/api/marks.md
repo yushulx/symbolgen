@@ -2,10 +2,9 @@
 
 `symbolgen-render::marks` (re-exported by the `symbolgen` facade) renders 14 non-barcode marks used
 for payment documents, optical mark recognition, camera calibration and print-quality testing.
-Every mark produces an RGBA raster page (PNG via `png()`), a matching vector PDF 1.4 page
-(`pdf`) and a metadata JSON object (`meta`) carrying geometry coordinates and ground-truth data.
-All text is drawn with the built-in self-authored 5x7 font (raster) and standard PDF Type 1 fonts
-(vector) — no third-party font licence is required.
+Every mark produces an RGBA raster page (PNG via `png()`) and a metadata JSON object (`meta`)
+carrying geometry coordinates and ground-truth data. All text is drawn with the built-in
+self-authored 5x7 font — no third-party font licence is required.
 
 ## API matrix
 
@@ -13,13 +12,12 @@ All text is drawn with the built-in self-authored 5x7 font (raster) and standard
 | --- | --- | --- | --- | --- |
 | Catalog | `mark_catalog()` / `mark_catalog_json()` | `symbolgen_mark_catalog()` | `mark_catalog()` | `symbolgen marks` |
 | PNG | `mark_png(kind, request_json)` | `symbolgen_mark_png(kind, req, &buf)` | `mark_png(kind, req)` | `symbolgen mark <kind> -f png` |
-| PDF | `mark_pdf(kind, request_json)` | `symbolgen_mark_pdf(kind, req, &buf)` | `mark_pdf(kind, req)` | `symbolgen mark <kind> -f pdf` |
 | Metadata | `mark_meta(kind, request_json)` | `symbolgen_mark_meta(kind, req)` | `mark_meta(kind, req)` | `symbolgen mark <kind> -f json` |
 | Direct Rust | `render_mark(kind, &Value)` / `render_mark_json(kind, json)` | — | — | — |
 
-Android Java: `SymbolGen.markCatalog()`, `markPng()`, `markPdf()`, `markMeta()` (JNI bridge).
+Android Java: `SymbolGen.markCatalog()`, `markPng()`, `markMeta()` (JNI bridge).
 Browser high-level wrappers: `SymbolGen.renderMark(kind, request)` (classic global) and
-`sg.renderMark(kind, request)` (ESM) returning `{ ...meta, png, pdf }`.
+`sg.renderMark(kind, request)` (ESM) returning `{ ...meta, png }`.
 
 ### Request shape
 
@@ -40,14 +38,14 @@ Browser high-level wrappers: `SymbolGen.renderMark(kind, request)` (classic glob
 ```bash
 symbolgen marks
 symbolgen mark micr --request '{"fields":{"routing":"021000021","account":"1234567890"}}' -f png -o check.png
-symbolgen mark omr --request '{"fields":{"questions":20,"options":4,"seed":"exam-1"}}' -f pdf -o sheet.pdf
+symbolgen mark omr --request '{"fields":{"questions":20,"options":4,"seed":"exam-1"}}' -f png -o sheet.png
 symbolgen mark quality_card --request @card.json -f json
 ```
 
 ### JavaScript example
 
 ```js
-const { png, pdf, meta } = SymbolGen.renderMark('omr', {
+const { png, meta } = SymbolGen.renderMark('omr', {
   fields: { questions: 20, options: 4, seed: 'exam-1' }
 });
 console.log(meta.answers); // per-question ground truth (status, correctOption, bubbles[])
@@ -89,5 +87,3 @@ console.log(meta.answers); // per-question ground truth (status, correctOption, 
 - Calibration marks (`checkerboard`, `dots`, `charuco`, `sfr`, `grayscale`, `distortion_grid`,
   `quality_card`) expose their physical geometry in `meta` so detectors can be scored
   programmatically.
-- All marks render both raster and PDF from the same layout function, so their dimensions match
-  between PNG and PDF.

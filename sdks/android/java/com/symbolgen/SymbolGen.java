@@ -73,17 +73,11 @@ public final class SymbolGen {
     /** Renders a document template to PNG bytes. */
     public static native byte[] nativeTemplatePng(String template, String requestJson);
 
-    /** Renders a document template to a vector PDF document. */
-    public static native byte[] nativeTemplatePdf(String template, String requestJson);
-
     /** Renders a document template and returns geometry plus metadata as JSON. */
     public static native String nativeTemplateMeta(String template, String requestJson);
 
     /** Renders a non-barcode mark to PNG bytes. */
     public static native byte[] nativeMarkPng(String kind, String requestJson);
-
-    /** Renders a non-barcode mark to a vector PDF document. */
-    public static native byte[] nativeMarkPdf(String kind, String requestJson);
 
     /** Renders a non-barcode mark and returns geometry plus metadata as JSON. */
     public static native String nativeMarkMeta(String kind, String requestJson);
@@ -179,11 +173,6 @@ public final class SymbolGen {
         return requireBytes(nativeTemplatePng(template, requestJson));
     }
 
-    /** Vector PDF document for a document template. */
-    public static byte[] templatePdf(String template, String requestJson) {
-        return requireBytes(nativeTemplatePdf(template, requestJson));
-    }
-
     /** Template geometry and metadata as JSON. */
     public static String templateMeta(String template, String requestJson) {
         return check(nativeTemplateMeta(template, requestJson));
@@ -192,11 +181,6 @@ public final class SymbolGen {
     /** PNG bytes for a non-barcode mark (for example {@code micr}, {@code omr}, {@code quality_card}). */
     public static byte[] markPng(String kind, String requestJson) {
         return requireBytes(nativeMarkPng(kind, requestJson));
-    }
-
-    /** Vector PDF document for a non-barcode mark. */
-    public static byte[] markPdf(String kind, String requestJson) {
-        return requireBytes(nativeMarkPdf(kind, requestJson));
     }
 
     /** Mark geometry and metadata as JSON. */

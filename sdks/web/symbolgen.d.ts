@@ -44,11 +44,6 @@ export function mark_catalog(): string;
 export function mark_meta(kind: string, request_json: string): string;
 
 /**
- * Renders a non-barcode mark to a vector PDF document.
- */
-export function mark_pdf(kind: string, request_json: string): Uint8Array;
-
-/**
  * Renders a non-barcode mark to PNG bytes.
  */
 export function mark_png(kind: string, request_json: string): Uint8Array;
@@ -115,11 +110,6 @@ export function template_catalog(): string;
 export function template_meta(template: string, request_json: string): string;
 
 /**
- * Renders a document template to a vector PDF document.
- */
-export function template_pdf(template: string, request_json: string): Uint8Array;
-
-/**
  * Renders a document template to PNG bytes.
  */
 export function template_png(template: string, request_json: string): Uint8Array;
@@ -140,7 +130,6 @@ export interface InitOutput {
     readonly list_symbologies: (a: number) => void;
     readonly mark_catalog: (a: number) => void;
     readonly mark_meta: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly mark_pdf: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly mark_png: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly module_matrix: (a: number, b: number, c: number) => void;
     readonly modulematrix_height: (a: number) => number;
@@ -157,7 +146,6 @@ export interface InitOutput {
     readonly render_svg: (a: number, b: number, c: number) => void;
     readonly template_catalog: (a: number) => void;
     readonly template_meta: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly template_pdf: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly template_png: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly version: (a: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;

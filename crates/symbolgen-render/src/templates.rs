@@ -1,18 +1,23 @@
-//! Data-driven document and label templates rendered to RGBA and vector PDF.
+//! Data-driven document and label templates rendered to RGBA / PNG.
 //!
 //! Every template accepts a JSON request (`fields` plus optional `dpi`) and
-//! produces a raster page plus a matching PDF page. Text is drawn with the
-//! built-in 5x7 bitmap font on the raster path and with standard PDF Type 1
-//! fonts on the vector path; barcodes are drawn as vector rectangles in PDF.
+//! produces a raster page. Text and barcodes are drawn with the built-in 5x7
+//! bitmap font and module grid.
 
 use crate::canvas::Canvas;
 use crate::logo::evaluate_logo_budget;
 use crate::mrz_layout::{self, MRZ_CHAR_PITCH_MM, MRZ_LINE_HEIGHT_MM};
-use crate::pdf::{PdfAlign, PdfDocument, PdfFont};
 use crate::{encode_png_image, RgbaImage};
 use serde_json::{json, Map, Value};
 use symbolgen_core::{encode_with_options, EncodeOptions, Symbol, SymbologyId};
 use symbolgen_payload::{aamva, bcbp, gs1, mrz as payload_mrz};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TextAlign {
+    Left,
+    Center,
+    Right,
+}
 
 pub const TEMPLATE_NAMES: &[&str] = &[
     "bare_symbol",
@@ -29,7 +34,7 @@ pub const TEMPLATE_NAMES: &[&str] = &[
     "tax_stamp_scene_label",
 ];
 
-/// Rendered template page (RGBA pixels + matching PDF document + metadata).
+/// Rendered template page (RGBA pixels + metadata).
 #[derive(Debug, Clone)]
 pub struct TemplateOutput {
     pub template: String,
@@ -39,7 +44,6 @@ pub struct TemplateOutput {
     pub height_mm: f64,
     pub dpi: f64,
     pub image: RgbaImage,
-    pub pdf: Vec<u8>,
     pub meta: Value,
 }
 
@@ -85,8 +89,6 @@ pub(crate) struct Doc {
     pub(crate) width_mm: f64,
     pub(crate) height_mm: f64,
     pub(crate) canvas: Canvas,
-    pub(crate) pdf: PdfDocument,
-    pub(crate) page: usize,
 }
 
 impl Doc {
@@ -101,16 +103,12 @@ impl Doc {
         };
         let mut canvas = Canvas { image: img };
         canvas.fill(background);
-        let mut pdf = PdfDocument::new();
-        let page = pdf.add_page(width_mm, height_mm);
         Doc {
             dpi,
             ppm,
             width_mm,
             height_mm,
             canvas,
-            pdf,
-            page,
         }
     }
 
@@ -122,7 +120,6 @@ impl Doc {
             h * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        self.pdf.fill_rect(self.page, x, y, w, h, color);
     }
 
     pub(crate) fn stroke_rect(&mut self, x: f64, y: f64, w: f64, h: f64, t: f64, color: [u8; 3]) {
@@ -134,7 +131,6 @@ impl Doc {
             t * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        self.pdf.stroke_rect(self.page, x, y, w, h, t, color);
     }
 
     pub(crate) fn line(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, t: f64, color: [u8; 3]) {
@@ -146,7 +142,6 @@ impl Doc {
             t * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        self.pdf.line(self.page, x1, y1, x2, y2, t, color);
     }
 
     pub(crate) fn dashed_line(
@@ -170,8 +165,6 @@ impl Doc {
             gap * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        self.pdf
-            .dashed_line(self.page, x1, y1, x2, y2, t, dash, gap, color);
     }
 
     pub(crate) fn fill_circle(&mut self, cx: f64, cy: f64, r: f64, color: [u8; 3]) {
@@ -181,7 +174,6 @@ impl Doc {
             r * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        self.pdf.fill_circle(self.page, cx, cy, r, color);
     }
 
     pub(crate) fn stroke_circle(&mut self, cx: f64, cy: f64, r: f64, t: f64, color: [u8; 3]) {
@@ -192,7 +184,6 @@ impl Doc {
             t * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        self.pdf.stroke_circle(self.page, cx, cy, r, t, color);
     }
 
     pub(crate) fn stroke_ellipse(
@@ -212,20 +203,6 @@ impl Doc {
             t * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        let segments = 64;
-        for i in 0..segments {
-            let a1 = i as f64 / segments as f64 * std::f64::consts::TAU;
-            let a2 = (i + 1) as f64 / segments as f64 * std::f64::consts::TAU;
-            self.pdf.line(
-                self.page,
-                cx + rx * a1.cos(),
-                cy + ry * a1.sin(),
-                cx + rx * a2.cos(),
-                cy + ry * a2.sin(),
-                t,
-                color,
-            );
-        }
     }
 
     pub(crate) fn fill_ellipse(&mut self, cx: f64, cy: f64, rx: f64, ry: f64, color: [u8; 3]) {
@@ -236,7 +213,6 @@ impl Doc {
             ry * self.ppm,
             [color[0], color[1], color[2], 255],
         );
-        self.pdf.fill_circle(self.page, cx, cy, rx.min(ry), color);
     }
 
     /// Draws text with its cap-height box starting at `y_top_mm`.
@@ -247,34 +223,18 @@ impl Doc {
         text: &str,
         size_mm: f64,
         color: [u8; 3],
-        align: PdfAlign,
-        bold: bool,
+        align: TextAlign,
+        _bold: bool,
     ) {
         let scale = (size_mm * self.ppm / 7.0).max(0.5);
         let px = x * self.ppm;
         let py = y_top * self.ppm;
         let rgba = [color[0], color[1], color[2], 255];
         match align {
-            PdfAlign::Left => self.canvas.draw_text(px, py, text, scale, rgba),
-            PdfAlign::Center => self.canvas.draw_text_centered(px, py, text, scale, rgba),
-            PdfAlign::Right => self.canvas.draw_text_right(px, py, text, scale, rgba),
+            TextAlign::Left => self.canvas.draw_text(px, py, text, scale, rgba),
+            TextAlign::Center => self.canvas.draw_text_centered(px, py, text, scale, rgba),
+            TextAlign::Right => self.canvas.draw_text_right(px, py, text, scale, rgba),
         }
-        let font = if bold {
-            PdfFont::HelveticaBold
-        } else {
-            PdfFont::Helvetica
-        };
-        let size_pt = size_mm * 72.0 / 25.4;
-        self.pdf.text(
-            self.page,
-            x,
-            y_top + size_mm * 0.82,
-            text,
-            font,
-            size_pt,
-            color,
-            align,
-        );
     }
 
     pub(crate) fn rotated_text(
@@ -285,7 +245,7 @@ impl Doc {
         size_mm: f64,
         angle: f64,
         color: [u8; 3],
-        bold: bool,
+        _bold: bool,
     ) {
         let scale = (size_mm * self.ppm / 7.0).max(0.5);
         self.canvas.draw_text_rotated(
@@ -295,21 +255,6 @@ impl Doc {
             scale,
             angle,
             [color[0], color[1], color[2], 255],
-        );
-        let font = if bold {
-            PdfFont::HelveticaBold
-        } else {
-            PdfFont::Helvetica
-        };
-        self.pdf.text_rotated(
-            self.page,
-            cx,
-            cy + size_mm * 0.3,
-            text,
-            font,
-            size_mm * 72.0 / 25.4,
-            color,
-            angle,
         );
     }
 
@@ -404,18 +349,6 @@ impl Doc {
                 }
             }
         }
-        for (i, line) in lines.iter().enumerate() {
-            self.pdf.text(
-                self.page,
-                x,
-                y + i as f64 * MRZ_LINE_HEIGHT_MM + 2.55,
-                line,
-                PdfFont::Courier,
-                12.0,
-                color,
-                PdfAlign::Left,
-            );
-        }
         Ok(())
     }
 
@@ -441,7 +374,6 @@ impl Doc {
             map.insert("dpi".into(), json!(self.dpi));
             map.insert("width".into(), json!(self.canvas.width()));
             map.insert("height".into(), json!(self.canvas.height()));
-            map.insert("pdfPages".into(), json!(self.pdf.page_count()));
         }
         let width = self.canvas.width();
         let height = self.canvas.height();
@@ -453,7 +385,6 @@ impl Doc {
             height_mm: self.height_mm,
             dpi: self.dpi,
             image: self.canvas.into_image(),
-            pdf: self.pdf.to_bytes(),
             meta,
         }
     }
@@ -587,14 +518,14 @@ fn render_product_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, Stri
     let symbol = encode_one(&symbology, &text, fields.get("options"))?;
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
     doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.3, BLACK);
-    doc.text(4.0, 4.0, &name, 2.6, INK, PdfAlign::Left, true);
+    doc.text(4.0, 4.0, &name, 2.6, INK, TextAlign::Left, true);
     doc.text(
         width - 4.0,
         3.4,
         &format!("{currency} {price}"),
         4.4,
         INK,
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
     doc.line(4.0, 10.5, width - 4.0, 10.5, 0.2, BLACK);
@@ -616,7 +547,7 @@ fn render_product_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, Stri
             &symbol.meta.hri,
             2.4,
             INK,
-            PdfAlign::Center,
+            TextAlign::Center,
             false,
         );
     }
@@ -626,7 +557,7 @@ fn render_product_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, Stri
         "SPECIMEN",
         1.8,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     Ok(doc.finish(
@@ -669,7 +600,7 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
         "GS1-128 SHIPPING LABEL",
         5.0,
         WHITE,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     doc.text(
@@ -678,13 +609,13 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
         "SPECIMEN",
         3.2,
         [200, 210, 225],
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
-    doc.text(6.0, 23.0, "TO:", 2.6, GRAY, PdfAlign::Left, true);
+    doc.text(6.0, 23.0, "TO:", 2.6, GRAY, TextAlign::Left, true);
     let mut ry = 27.0;
     for line in recipient.lines() {
-        doc.text(6.0, ry, line, 3.0, INK, PdfAlign::Left, true);
+        doc.text(6.0, ry, line, 3.0, INK, TextAlign::Left, true);
         ry += 5.2;
     }
     doc.line(4.0, 46.0, width - 4.0, 46.0, 0.3, BLACK);
@@ -694,14 +625,14 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
         "SSCC / ROUTING",
         2.2,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.linear_symbol(&top_symbol, 5.0, 53.0, width - 10.0, 22.0, INK);
     let mut hy = 78.0;
     for line in top_hri.replace(")(", ")\n(").lines() {
         let parts = split_hri_groups(line);
-        doc.text(6.0, hy, &parts, 2.8, INK, PdfAlign::Left, false);
+        doc.text(6.0, hy, &parts, 2.8, INK, TextAlign::Left, false);
         hy += 4.0;
     }
     doc.dashed_line(4.0, 92.0, width - 4.0, 92.0, 0.3, 2.0, 1.5, GRAY);
@@ -711,14 +642,14 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
         "CONTENTS / TRACEABILITY",
         2.2,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.linear_symbol(&bottom_symbol, 5.0, 100.0, width - 10.0, 18.0, INK);
     let mut by = 121.0;
     let bottom_groups = split_hri_groups(&bottom_hri);
     for part in bottom_groups.split("  ") {
-        doc.text(6.0, by, part, 2.8, INK, PdfAlign::Left, false);
+        doc.text(6.0, by, part, 2.8, INK, TextAlign::Left, false);
         by += 3.8;
     }
     doc.text(
@@ -727,7 +658,7 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
         &destination.replace('\n', " / "),
         2.6,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     doc.text(
@@ -736,7 +667,7 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
         "TEST LABEL - NOT FOR SHIPMENT",
         1.9,
         GRAY,
-        PdfAlign::Center,
+        TextAlign::Center,
         false,
     );
     doc.watermark("SPECIMEN", SPECIMEN);
@@ -787,7 +718,7 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
         "GS1 SUNRISE 2027",
         2.4,
         WHITE,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     doc.text(
@@ -796,17 +727,17 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
         "SPECIMEN",
         2.0,
         [200, 210, 225],
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
-    doc.text(4.0, 10.0, &name, 2.4, INK, PdfAlign::Left, true);
+    doc.text(4.0, 10.0, &name, 2.4, INK, TextAlign::Left, true);
     doc.text(
         width - 4.0,
         10.0,
         &format!("USD {price}"),
         2.8,
         INK,
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
     let (cw, _ch, _) = dm.core_matrix();
@@ -822,7 +753,7 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
             &ean_sym.meta.hri,
             2.2,
             INK,
-            PdfAlign::Center,
+            TextAlign::Center,
             false,
         );
     }
@@ -832,7 +763,7 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
         &format!("LOT {lot}"),
         2.0,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -846,7 +777,7 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
         ),
         2.0,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -855,7 +786,7 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
         &format!("(01){gtin}"),
         1.7,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.watermark("SPECIMEN", SPECIMEN);
@@ -881,14 +812,14 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
     doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.3, BLACK);
     doc.rect(1.5, 1.5, width - 3.0, 8.0, HEADER);
-    doc.text(4.0, 3.0, "GS1 UDI LABEL", 2.8, WHITE, PdfAlign::Left, true);
+    doc.text(4.0, 3.0, "GS1 UDI LABEL", 2.8, WHITE, TextAlign::Left, true);
     doc.text(
         width - 4.0,
         3.2,
         "SPECIMEN",
         2.2,
         [200, 210, 225],
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
     let (cw, _, _) = dm.core_matrix();
@@ -901,12 +832,12 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
         "UDI CARRIER: GS1 DataMatrix",
         1.9,
         GRAY,
-        PdfAlign::Center,
+        TextAlign::Center,
         false,
     );
     let x = 42.0;
-    doc.text(x, 13.0, &device, 3.0, INK, PdfAlign::Left, true);
-    doc.text(x, 18.0, &manufacturer, 2.2, INK, PdfAlign::Left, false);
+    doc.text(x, 13.0, &device, 3.0, INK, TextAlign::Left, true);
+    doc.text(x, 18.0, &manufacturer, 2.2, INK, TextAlign::Left, false);
     doc.line(x, 22.5, width - 4.0, 22.5, 0.2, BLACK);
     doc.text(
         x,
@@ -914,7 +845,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
         &format!("DI (01) {gtin}"),
         2.3,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -923,7 +854,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
         &format!("PI (10) {lot}   (17) {expiry}"),
         2.3,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -932,7 +863,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
         &format!("PI (11) {production}   (21) {serial}"),
         2.3,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -941,7 +872,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
         "Human readable; the DataMatrix carries the FNC1 element string.",
         1.8,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -950,7 +881,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
         &format!("(01){gtin}(10){lot}(17){expiry}"),
         1.8,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -959,7 +890,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
         "TEST LABEL - NOT A REAL UDI RECORD",
         1.8,
         GRAY,
-        PdfAlign::Center,
+        TextAlign::Center,
         false,
     );
     doc.watermark("SPECIMEN", SPECIMEN);
@@ -1007,7 +938,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
         &format!("{state_name} - DRIVER LICENSE"),
         2.6,
         WHITE,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     doc.text(
@@ -1016,7 +947,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
         "SPECIMEN",
         2.2,
         [200, 210, 225],
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
     let mut meta = json!({"side": side, "jurisdiction": state, "cardType": record["cardType"]});
@@ -1028,7 +959,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
             "SPECIMEN MAGNETIC STRIPE (DECORATIVE)",
             1.9,
             [190, 190, 190],
-            PdfAlign::Left,
+            TextAlign::Left,
             false,
         );
         let payload = aamva::build(&record)?;
@@ -1052,7 +983,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
             "PDF417 - AAMVA v10 DATA BODY (TEST DATA)",
             1.8,
             GRAY,
-            PdfAlign::Center,
+            TextAlign::Center,
             false,
         );
         doc.text(
@@ -1061,7 +992,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
             "NOT A REAL IDENTITY DOCUMENT - SPECIMEN ONLY",
             1.8,
             GRAY,
-            PdfAlign::Left,
+            TextAlign::Left,
             false,
         );
         meta["aamvaLength"] = json!(payload.len());
@@ -1105,7 +1036,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
                 &format!("{label}: {value}"),
                 if label == "ADDR" { 1.9 } else { 2.3 },
                 INK,
-                PdfAlign::Left,
+                TextAlign::Left,
                 label == "LN" || label == "FN",
             );
             y += if label == "ADDR" { 4.5 } else { 4.2 };
@@ -1116,7 +1047,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
             "Signature: /s/ JORDAN SAMPLE",
             2.0,
             INK,
-            PdfAlign::Left,
+            TextAlign::Left,
             false,
         );
         doc.line(4.0, 44.5, 42.0, 44.5, 0.2, GRAY);
@@ -1126,7 +1057,7 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
             "NOT A REAL IDENTITY DOCUMENT - SPECIMEN",
             1.7,
             GRAY,
-            PdfAlign::Left,
+            TextAlign::Left,
             false,
         );
         meta["name"] = json!(format!(
@@ -1224,7 +1155,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
         },
         4.0,
         WHITE,
-        PdfAlign::Left,
+        TextAlign::Left,
         true,
     );
     doc.text(
@@ -1233,18 +1164,18 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
         "SPECIMEN",
         2.6,
         [200, 210, 225],
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
     if wallet {
-        doc.text(5.0, 17.0, &name, 3.4, INK, PdfAlign::Left, true);
+        doc.text(5.0, 17.0, &name, 3.4, INK, TextAlign::Left, true);
         doc.text(
             5.0,
             23.0,
             &format!("{from}  ->  {to}"),
             6.5,
             INK,
-            PdfAlign::Left,
+            TextAlign::Left,
             true,
         );
         doc.text(
@@ -1253,7 +1184,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             &format!("{carrier} {flight}  |  {date}"),
             2.8,
             INK,
-            PdfAlign::Left,
+            TextAlign::Left,
             false,
         );
         doc.text(
@@ -1262,7 +1193,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             &format!("SEAT {seat}  SEQ {seq}  PNR {pnr}"),
             2.8,
             INK,
-            PdfAlign::Left,
+            TextAlign::Left,
             false,
         );
         let (cw, ch, _) = symbol.core_matrix();
@@ -1277,14 +1208,14 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             doc.linear_symbol(&symbol, 4.0, 43.0, width - 8.0, 4.0, INK);
         }
     } else {
-        doc.text(6.0, 19.0, &name, 4.4, INK, PdfAlign::Left, true);
+        doc.text(6.0, 19.0, &name, 4.4, INK, TextAlign::Left, true);
         doc.text(
             width / 2.0,
             32.0,
             &format!("{from}  ->  {to}"),
             9.0,
             INK,
-            PdfAlign::Center,
+            TextAlign::Center,
             true,
         );
         doc.line(5.0, 47.0, width - 5.0, 47.0, 0.3, BLACK);
@@ -1297,8 +1228,8 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
         ];
         let mut y = 52.0;
         for (label, value) in rows {
-            doc.text(6.0, y, label, 2.2, GRAY, PdfAlign::Left, false);
-            doc.text(26.0, y - 0.6, &value, 3.8, INK, PdfAlign::Left, true);
+            doc.text(6.0, y, label, 2.2, GRAY, TextAlign::Left, false);
+            doc.text(26.0, y - 0.6, &value, 3.8, INK, TextAlign::Left, true);
             y += 8.5;
         }
         doc.line(5.0, 98.0, width - 5.0, 98.0, 0.3, BLACK);
@@ -1318,7 +1249,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             &format!("BCBP: {raw}"),
             1.9,
             GRAY,
-            PdfAlign::Center,
+            TextAlign::Center,
             false,
         );
         doc.text(
@@ -1327,7 +1258,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             "GATE CLOSES 20 MINUTES BEFORE DEPARTURE",
             2.1,
             INK,
-            PdfAlign::Left,
+            TextAlign::Left,
             true,
         );
         doc.text(
@@ -1336,7 +1267,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             "BAGGAGE: 1 x 23 kg  |  ZONE 3",
             2.1,
             INK,
-            PdfAlign::Left,
+            TextAlign::Left,
             false,
         );
         doc.text(
@@ -1345,7 +1276,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             "SPECIMEN - NOT VALID FOR TRAVEL",
             2.4,
             GRAY,
-            PdfAlign::Center,
+            TextAlign::Center,
             true,
         );
         doc.text(
@@ -1354,7 +1285,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
             "SymbolGen test document",
             1.9,
             GRAY,
-            PdfAlign::Center,
+            TextAlign::Center,
             false,
         );
     }
@@ -1429,14 +1360,14 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         }
     }
     doc.rect(0.0, 0.0, width, 9.0, HEADER);
-    doc.text(4.0, 2.5, title, 3.4, WHITE, PdfAlign::Left, true);
+    doc.text(4.0, 2.5, title, 3.4, WHITE, TextAlign::Left, true);
     doc.text(
         width - 4.0,
         2.8,
         "SPECIMEN",
         2.4,
         [200, 210, 225],
-        PdfAlign::Right,
+        TextAlign::Right,
         true,
     );
     // Portrait placeholder.
@@ -1480,20 +1411,20 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         "SURNAME / NOM",
         1.7,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
-    doc.text(text_x, 17.0, surname, 3.0, INK, PdfAlign::Left, true);
+    doc.text(text_x, 17.0, surname, 3.0, INK, TextAlign::Left, true);
     doc.text(
         text_x,
         22.0,
         "GIVEN NAMES / PRENOMS",
         1.7,
         GRAY,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
-    doc.text(text_x, 25.0, given, 2.8, INK, PdfAlign::Left, true);
+    doc.text(text_x, 25.0, given, 2.8, INK, TextAlign::Left, true);
     doc.text(
         text_x,
         31.0,
@@ -1503,7 +1434,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         ),
         2.2,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -1516,7 +1447,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         ),
         2.2,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -1529,7 +1460,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         ),
         2.2,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     doc.text(
@@ -1542,7 +1473,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         ),
         2.2,
         INK,
-        PdfAlign::Left,
+        TextAlign::Left,
         false,
     );
     // MRZ band at the bottom.
@@ -1587,7 +1518,7 @@ fn render_tax_stamp_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, St
         notice,
         2.0,
         [150, 20, 20],
-        PdfAlign::Center,
+        TextAlign::Center,
         true,
     );
     doc.text(
@@ -1596,7 +1527,7 @@ fn render_tax_stamp_label(fields: &Value, dpi: f64) -> Result<TemplateOutput, St
         "SPECIMEN",
         1.6,
         GRAY,
-        PdfAlign::Center,
+        TextAlign::Center,
         false,
     );
     Ok(doc.finish(

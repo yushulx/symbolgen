@@ -1,4 +1,4 @@
-//! Batch B coverage: templates, PDF export, MRZ layout, logo budget and
+//! Batch B coverage: templates, PNG export, MRZ layout, logo budget and
 //! non-barcode marks.
 
 use serde_json::json;
@@ -32,7 +32,7 @@ fn sample_logo(size: u32) -> RgbaImage {
 }
 
 #[test]
-fn every_template_renders_raster_and_pdf() {
+fn every_template_renders_raster() {
     for name in TEMPLATE_NAMES {
         let request = if *name == "aamva_card" {
             json!({"fields": {"side": "front"}})
@@ -55,17 +55,8 @@ fn every_template_renders_raster_and_pdf() {
             png.starts_with(&[0x89, b'P', b'N', b'G']),
             "{name} PNG signature"
         );
-        assert!(out.pdf.starts_with(b"%PDF-1.4"), "{name} PDF header");
-        assert!(out.pdf.ends_with(b"%%EOF\n"), "{name} PDF trailer");
         assert!(out.meta["template"] == json!(*name));
         assert_eq!(out.meta["widthMm"].as_f64().unwrap(), out.width_mm);
-        if *name != "bare_symbol" {
-            let haystack = String::from_utf8_lossy(&out.pdf);
-            assert!(
-                haystack.contains("SPECIMEN"),
-                "{name} mentions SPECIMEN in PDF"
-            );
-        }
     }
 }
 
@@ -228,7 +219,7 @@ fn bare_symbol_template_checks_logo_budget() {
 }
 
 #[test]
-fn every_mark_renders_raster_and_pdf() {
+fn every_mark_renders_raster() {
     for kind in MARK_NAMES {
         let out =
             render_mark(kind, &json!({})).unwrap_or_else(|e| panic!("mark {kind} failed: {e}"));
@@ -240,8 +231,6 @@ fn every_mark_renders_raster_and_pdf() {
         );
         let png = out.png().unwrap();
         assert!(png.starts_with(&[0x89, b'P', b'N', b'G']), "{kind} PNG");
-        assert!(out.pdf.starts_with(b"%PDF-1.4"), "{kind} PDF");
-        assert!(out.pdf.ends_with(b"%%EOF\n"), "{kind} trailer");
         assert_eq!(out.meta["kind"], json!(*kind));
     }
 }

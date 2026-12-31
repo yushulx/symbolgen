@@ -18,7 +18,6 @@ mod font;
 pub mod logo;
 pub mod marks;
 pub mod mrz_layout;
-pub mod pdf;
 pub mod templates;
 
 /// Rendering parameters shared by `render_rgba`, `render_png` and `render_svg`.

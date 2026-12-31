@@ -28,7 +28,7 @@ and [iOS](../platforms/ios.md) guides.
 | Producer | Result | Release with |
 | --- | --- | --- |
 | `symbolgen_version`, `symbolgen_list_symbologies`, `symbolgen_encode_json`, `symbolgen_render_svg`, `symbolgen_module_matrix_json`, `symbolgen_template_catalog`, `symbolgen_template_meta`, `symbolgen_mark_catalog`, `symbolgen_mark_meta`, `symbolgen_art_qr_meta`, `symbolgen_last_error`, all `symbolgen_payload_*`, all `symbolgen_synth_*` text results | `char *` | `symbolgen_free_string(ptr)` |
-| `symbolgen_render_png`, `symbolgen_template_png`, `symbolgen_template_pdf`, `symbolgen_mark_png`, `symbolgen_mark_pdf`, `symbolgen_art_qr_png`, `symbolgen_synth_*_sample_png`, `symbolgen_synth_*_zip`, `symbolgen_synth_taxstamp_render` | `SymbolGenBuffer { data, len }` | `symbolgen_free_buffer(buf)` |
+| `symbolgen_render_png`, `symbolgen_template_png`, `symbolgen_mark_png`, `symbolgen_art_qr_png`, `symbolgen_synth_*_sample_png`, `symbolgen_synth_*_zip`, `symbolgen_synth_taxstamp_render` | `SymbolGenBuffer { data, len }` | `symbolgen_free_buffer(buf)` |
 | `symbolgen_render_rgba` | `SymbolGenRgba { width, height, data, len }` | `symbolgen_free_rgba(img)` |
 | Inputs (`const char *`) | borrowed | caller owns; never freed by SymbolGen |
 
@@ -60,7 +60,7 @@ alpha last). The renderer produces an opaque white background by default.
 
 | Function | Result |
 | --- | --- |
-| `char *symbolgen_version(void)` | Library version string, for example `"0.2.3"`. |
+| `char *symbolgen_version(void)` | Library version string, for example `"0.3.0"`. |
 | `char *symbolgen_list_symbologies(void)` | JSON array of the 60 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
 | `SYMBOLGEN_SYMBOLOGY_*` macros | One string-constant macro per canonical symbology name in `symbolgen.h` (`SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"`, `SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"`, ...), plus `SYMBOLGEN_SYMBOLOGY_COUNT`; see [symbologies.md](symbologies.md#the-60-symbologies). |
 | `char *symbolgen_payload_profiles(void)` | JSON array of the 12 payload profiles with `id`, `description` and suggested `symbologies`. |
@@ -86,16 +86,13 @@ On failure the binary functions return `-1` and leave `out` untouched; call
 ### Document templates, marks and art QR
 
 Template and mark functions accept a JSON request (`fields` plus optional `dpi`) and return PNG
-bytes, vector PDF bytes or metadata JSON (`{ template|kind, width, height, widthMm, heightMm, dpi,
-meta }`). See [templates.md](templates.md) and [marks.md](marks.md) for ids and request fields.
+bytes or metadata JSON (`{ template|kind, width, height, widthMm, heightMm, dpi, meta }`). See [templates.md](templates.md) and [marks.md](marks.md) for ids and request fields.
 
 | Function | Result |
 | --- | --- |
 | `int32_t symbolgen_template_png(const char *template, const char *req_json, SymbolGenBuffer *out)` | PNG bytes of a template page. |
-| `int32_t symbolgen_template_pdf(const char *template, const char *req_json, SymbolGenBuffer *out)` | Vector PDF 1.4 document of a template page. |
 | `char *symbolgen_template_meta(const char *template, const char *req_json)` | Geometry and metadata JSON. |
 | `int32_t symbolgen_mark_png(const char *kind, const char *req_json, SymbolGenBuffer *out)` | PNG bytes of a non-barcode mark. |
-| `int32_t symbolgen_mark_pdf(const char *kind, const char *req_json, SymbolGenBuffer *out)` | Vector PDF 1.4 document of a non-barcode mark. |
 | `char *symbolgen_mark_meta(const char *kind, const char *req_json)` | Mark geometry, truth data and metadata JSON. |
 | `int32_t symbolgen_art_qr_png(const char *req_json, SymbolGenBuffer *out)` | PNG bytes of a stylised art QR code (`{"text": "...", ...ArtQrOptions}`). |
 | `char *symbolgen_art_qr_meta(const char *req_json)` | Geometry plus scannability report JSON (`report.scannable`, `report.warnings`, `report.contrastRatio`, `report.logo`). |
