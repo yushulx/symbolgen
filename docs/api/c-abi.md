@@ -60,7 +60,7 @@ alpha last). The renderer produces an opaque white background by default.
 
 | Function | Result |
 | --- | --- |
-| `char *symbolgen_version(void)` | Library version string, for example `"0.4.0"`. |
+| `char *symbolgen_version(void)` | Library version string, for example `"0.4.1"`. |
 | `char *symbolgen_list_symbologies(void)` | JSON array of the 61 supported symbology names, for example `["qrcode","gs1qrcode",...]`. |
 | `SYMBOLGEN_SYMBOLOGY_*` macros | One string-constant macro per canonical symbology name in `symbolgen.h` (`SYMBOLGEN_SYMBOLOGY_QRCODE "qrcode"`, `SYMBOLGEN_SYMBOLOGY_GS1_128 "gs1-128"`, ...), plus `SYMBOLGEN_SYMBOLOGY_COUNT`; see [symbologies.md](symbologies.md#the-60-symbologies). |
 | `char *symbolgen_payload_profiles(void)` | JSON array of the 12 payload profiles with `id`, `description` and suggested `symbologies`. |

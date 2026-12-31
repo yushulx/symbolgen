@@ -4,7 +4,7 @@
 //! one-pixel coverage ramp; rectangles used for barcodes stay crisp because
 //! their coordinates are integer module boundaries.
 
-use crate::font::{glyph_columns, GLYPH_HEIGHT, GLYPH_WIDTH};
+use crate::font::{TextEngine, TextMask};
 use crate::RgbaImage;
 
 /// RGBA8 canvas with alpha blending.
@@ -412,55 +412,202 @@ impl Canvas {
         }
     }
 
-    pub fn text_width(text: &str, scale: f64) -> f64 {
-        text.chars().count() as f64 * 6.0 * scale
+    /// Advance width of `text` in pixels for a cap height of `cap_px` pixels.
+    pub fn text_width(text: &str, cap_px: f64, bold: bool) -> f64 {
+        TextEngine::shared().width(text, cap_px, bold, 0.0)
     }
 
-    pub fn text_height(scale: f64) -> f64 {
-        GLYPH_HEIGHT as f64 * scale
-    }
-
-    /// Draws uppercase bitmap text; `scale` is the pixel size of one glyph pixel.
-    pub fn draw_text(&mut self, x: f64, y: f64, text: &str, scale: f64, color: [u8; 4]) {
-        let mut cursor = x;
-        for ch in text.chars() {
-            if ch == ' ' {
-                cursor += 6.0 * scale;
-                continue;
-            }
-            let cols = glyph_columns(ch);
-            for (col, bits) in cols.iter().enumerate() {
-                for row in 0..GLYPH_HEIGHT {
-                    if (bits >> row) & 1 != 0 {
-                        self.fill_rect(
-                            cursor + col as f64 * scale,
-                            y + row as f64 * scale,
-                            scale,
-                            scale,
-                            color,
-                        );
-                    }
+    fn blit_mask(&mut self, mask: &TextMask, origin_x: i32, origin_y: i32, color: [u8; 4]) {
+        let ox = origin_x + mask.left() as i32;
+        let oy = origin_y + mask.top() as i32;
+        for row in 0..mask.height {
+            for col in 0..mask.width {
+                let cov = mask.coverage(col, row);
+                if cov > 0.0 {
+                    self.blend(ox + col as i32, oy + row as i32, color, cov.min(1.0) as f64);
                 }
             }
-            cursor += 6.0 * scale;
         }
     }
 
-    pub fn draw_text_centered(&mut self, cx: f64, y: f64, text: &str, scale: f64, color: [u8; 4]) {
-        let w = Self::text_width(text, scale);
-        self.draw_text(cx - w / 2.0, y, text, scale, color);
+    /// Draws proportionally spaced vector text: pen starts at `x`, baseline at `baseline_y`.
+    /// `cap_px` is the capital-letter height in pixels; `bold` selects the Bold weight.
+    pub fn draw_text(
+        &mut self,
+        x: f64,
+        baseline_y: f64,
+        text: &str,
+        cap_px: f64,
+        bold: bool,
+        color: [u8; 4],
+    ) {
+        let xi = x.floor();
+        let yi = baseline_y.floor();
+        let engine = TextEngine::shared();
+        if let Some(mask) = engine.mask(text, cap_px, bold, x - xi, baseline_y - yi, 0.0) {
+            self.blit_mask(&mask, xi as i32, yi as i32, color);
+        }
+    }
+
+    pub fn draw_text_centered(
+        &mut self,
+        cx: f64,
+        baseline_y: f64,
+        text: &str,
+        cap_px: f64,
+        bold: bool,
+        color: [u8; 4],
+    ) {
+        let width = Self::text_width(text, cap_px, bold);
+        self.draw_text(cx - width / 2.0, baseline_y, text, cap_px, bold, color);
     }
 
     pub fn draw_text_right(
         &mut self,
         x_right: f64,
-        y: f64,
+        baseline_y: f64,
         text: &str,
-        scale: f64,
+        cap_px: f64,
+        bold: bool,
         color: [u8; 4],
     ) {
-        let w = Self::text_width(text, scale);
-        self.draw_text(x_right - w, y, text, scale, color);
+        let width = Self::text_width(text, cap_px, bold);
+        self.draw_text(x_right - width, baseline_y, text, cap_px, bold, color);
+    }
+
+    /// Advance width with extra letter spacing of `tracking_px` pixels between characters.
+    pub fn text_width_tracked(text: &str, cap_px: f64, bold: bool, tracking_px: f64) -> f64 {
+        TextEngine::shared().width(text, cap_px, bold, tracking_px)
+    }
+
+    /// Draws vector text with extra letter spacing; pen starts at `x`, baseline at `baseline_y`.
+    pub fn draw_text_tracked(
+        &mut self,
+        x: f64,
+        baseline_y: f64,
+        text: &str,
+        cap_px: f64,
+        bold: bool,
+        tracking_px: f64,
+        color: [u8; 4],
+    ) {
+        let xi = x.floor();
+        let yi = baseline_y.floor();
+        let engine = TextEngine::shared();
+        if let Some(mask) = engine.mask(text, cap_px, bold, x - xi, baseline_y - yi, tracking_px) {
+            self.blit_mask(&mask, xi as i32, yi as i32, color);
+        }
+    }
+
+    /// Fills a rectangle with only the two top corners rounded and a horizontal gradient.
+    pub fn fill_header_gradient(
+        &mut self,
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        radius: f64,
+        left: [u8; 4],
+        right: [u8; 4],
+    ) {
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let r = radius.clamp(0.0, w.min(h) / 2.0);
+        let x0 = x.floor() as i32;
+        let y0 = y.floor() as i32;
+        let x1 = (x + w).ceil() as i32;
+        let y1 = (y + h).ceil() as i32;
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let fx = px as f64 + 0.5;
+                let fy = py as f64 + 0.5;
+                let mut cov = coverage_from_sdf(sdf_rect(fx, fy, x, y, w, h));
+                if cov > 0.0 && fy < y + r {
+                    if fx < x + r {
+                        let d = ((fx - (x + r)).powi(2) + (fy - (y + r)).powi(2)).sqrt();
+                        cov = cov.min((r - d + 0.5).clamp(0.0, 1.0));
+                    } else if fx > x + w - r {
+                        let d = ((fx - (x + w - r)).powi(2) + (fy - (y + r)).powi(2)).sqrt();
+                        cov = cov.min((r - d + 0.5).clamp(0.0, 1.0));
+                    }
+                }
+                if cov > 0.0 {
+                    let t = ((fx - x) / w).clamp(0.0, 1.0);
+                    let mut color = [0u8; 4];
+                    for c in 0..4 {
+                        color[c] = (left[c] as f64 * (1.0 - t) + right[c] as f64 * t).round() as u8;
+                    }
+                    self.blend(px, py, color, cov);
+                }
+            }
+        }
+    }
+
+    /// Multiplies alpha by a rounded-rectangle mask covering the whole canvas so the
+    /// four corners become transparent.
+    pub fn round_corners(&mut self, radius: f64) {
+        let w = self.image.width as f64;
+        let h = self.image.height as f64;
+        let r = radius.clamp(0.0, w.min(h) / 2.0);
+        if r <= 0.0 {
+            return;
+        }
+        for py in 0..self.image.height {
+            for px in 0..self.image.width {
+                let qx = (px as f64 + 0.5 - w / 2.0).abs() - (w / 2.0 - r);
+                let qy = (py as f64 + 0.5 - h / 2.0).abs() - (h / 2.0 - r);
+                let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+                let sdf = outside + qx.max(qy).min(0.0) - r;
+                let cov = coverage_from_sdf(sdf);
+                if cov < 1.0 {
+                    let idx = ((py * self.image.width + px) * 4) as usize;
+                    self.image.data[idx + 3] =
+                        (self.image.data[idx + 3] as f64 * cov).round() as u8;
+                }
+            }
+        }
+    }
+
+    /// Blends a coverage mask rotated clockwise by `angle`; local point `center_local`
+    /// is mapped onto canvas point `(cx, cy)`.
+    fn blit_mask_rotated(
+        &mut self,
+        mask: &TextMask,
+        center_local: (f64, f64),
+        cx: f64,
+        cy: f64,
+        angle: f64,
+        color: [u8; 4],
+    ) {
+        let cos = angle.cos();
+        let sin = angle.sin();
+        let left = mask.left();
+        let top = mask.top();
+        let right = left + mask.width as f64;
+        let bottom = top + mask.height as f64;
+        let radius = [(left, top), (right, top), (left, bottom), (right, bottom)]
+            .iter()
+            .map(|(px, py)| ((px - center_local.0).powi(2) + (py - center_local.1).powi(2)).sqrt())
+            .fold(0.0, f64::max)
+            + 1.0;
+        let x0 = (cx - radius).floor() as i32;
+        let x1 = (cx + radius).ceil() as i32;
+        let y0 = (cy - radius).floor() as i32;
+        let y1 = (cy + radius).ceil() as i32;
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let dx = px as f64 + 0.5 - cx;
+                let dy = py as f64 + 0.5 - cy;
+                // Inverse rotation into the run's local coordinates.
+                let ux = dx * cos + dy * sin;
+                let uy = -dx * sin + dy * cos;
+                let cov = mask.sample(center_local.0 + ux, center_local.1 + uy);
+                if cov > 0.0 {
+                    self.blend(px, py, color, cov.min(1.0) as f64);
+                }
+            }
+        }
     }
 
     /// Draws one glyph rotated by `angle` radians (clockwise, 0 = upright) around its centre.
@@ -469,36 +616,17 @@ impl Canvas {
         cx: f64,
         cy: f64,
         ch: char,
-        scale: f64,
+        cap_px: f64,
         angle: f64,
+        bold: bool,
         color: [u8; 4],
     ) {
-        let cols = glyph_columns(ch);
-        let w = GLYPH_WIDTH as f64 * scale;
-        let h = GLYPH_HEIGHT as f64 * scale;
-        let radius = ((w * w + h * h).sqrt() / 2.0).ceil() as i32;
-        let cos = angle.cos();
-        let sin = angle.sin();
-        let x0 = (cx - radius as f64).floor() as i32;
-        let x1 = (cx + radius as f64).ceil() as i32;
-        let y0 = (cy - radius as f64).floor() as i32;
-        let y1 = (cy + radius as f64).ceil() as i32;
-        for py in y0..=y1 {
-            for px in x0..=x1 {
-                let dx = px as f64 + 0.5 - cx;
-                let dy = py as f64 + 0.5 - cy;
-                // Inverse rotation into glyph-local coordinates.
-                let u = dx * cos + dy * sin + w / 2.0;
-                let v = -dx * sin + dy * cos + h / 2.0;
-                if !(0.0..w).contains(&u) || !(0.0..h).contains(&v) {
-                    continue;
-                }
-                let col = (u / scale).floor() as usize;
-                let row = (v / scale).floor() as usize;
-                if col < cols.len() && row < GLYPH_HEIGHT as usize && (cols[col] >> row) & 1 != 0 {
-                    self.blend(px, py, color, 1.0);
-                }
-            }
+        let mut buffer = [0u8; 4];
+        let text: &str = ch.encode_utf8(&mut buffer);
+        let engine = TextEngine::shared();
+        if let Some(mask) = engine.mask(text, cap_px, bold, 0.5, 0.5, 0.0) {
+            let advance = engine.width(text, cap_px, bold, 0.0);
+            self.blit_mask_rotated(&mask, (advance / 2.0, -cap_px / 2.0), cx, cy, angle, color);
         }
     }
 
@@ -511,7 +639,7 @@ impl Canvas {
         center_angle: f64,
         step_angle: f64,
         text: &str,
-        scale: f64,
+        cap_px: f64,
         color: [u8; 4],
         upright_outward: bool,
     ) {
@@ -532,7 +660,7 @@ impl Canvas {
             } else {
                 angle - std::f64::consts::FRAC_PI_2
             };
-            self.draw_char_rotated(x, y, ch, scale, rotation, color);
+            self.draw_char_rotated(x, y, ch, cap_px, rotation, false, color);
         }
     }
 
@@ -552,31 +680,21 @@ impl Canvas {
     }
 
     /// Draws rotated text centred at `(cx, cy)`; `angle` is clockwise in radians.
+    /// The cap-height box is centred on `(cx, cy)`.
     pub fn draw_text_rotated(
         &mut self,
         cx: f64,
         cy: f64,
         text: &str,
-        scale: f64,
+        cap_px: f64,
         angle: f64,
+        bold: bool,
         color: [u8; 4],
     ) {
-        let advance = 6.0 * scale;
-        let count = text.chars().count();
-        if count == 0 {
-            return;
-        }
-        let cos = angle.cos();
-        let sin = angle.sin();
-        let total = advance * (count as f64 - 1.0);
-        for (i, ch) in text.chars().enumerate() {
-            if ch == ' ' {
-                continue;
-            }
-            let offset = -(total / 2.0) + advance * i as f64;
-            let x = cx + offset * cos;
-            let y = cy + offset * sin;
-            self.draw_char_rotated(x, y, ch, scale, angle, color);
+        let engine = TextEngine::shared();
+        if let Some(mask) = engine.mask(text, cap_px, bold, 0.5, 0.5, 0.0) {
+            let advance = engine.width(text, cap_px, bold, 0.0);
+            self.blit_mask_rotated(&mask, (advance / 2.0, -cap_px / 2.0), cx, cy, angle, color);
         }
     }
 

@@ -19,7 +19,7 @@ jni-bridge = ["dep:jni"]
 synth = ["symbolgen/synth", "dep:base64"]
 
 [dependencies]
-symbolgen = { path = "../symbolgen", version = "0.4.0" }
+symbolgen = { path = "../symbolgen", version = "0.4.1" }
 serde.workspace = true
 serde_json.workspace = true
 jni = { version = "0.21", optional = true }

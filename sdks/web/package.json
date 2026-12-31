@@ -1,6 +1,6 @@
 {
   "name": "@yushulx/symbolgen",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publishConfig": {
     "access": "public"
   },
@@ -71,6 +71,7 @@
     "NOTICE",
     "LICENSES/BWIPP-MIT.txt",
     "LICENSES/OCR-B-OFL.txt",
+    "LICENSES/Lato-OFL.txt",
     "symbolgen.js",
     "symbolgen.mjs",
     "symbolgen.node.mjs",

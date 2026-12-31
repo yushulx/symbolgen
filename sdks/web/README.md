@@ -63,7 +63,7 @@ await).
 ## Classic script / CDN
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@yushulx/symbolgen@0.4.0/symbolgen-global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@yushulx/symbolgen@0.4.1/symbolgen-global.js"></script>
 <script>
   SymbolGen.toCanvas('canvas-id', { symbology: 'qrcode', text: 'HELLO', scale: 8 });
   const svg = SymbolGen.toSvg({ symbology: 'code128', text: 'ABC-123', includetext: true });

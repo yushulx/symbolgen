@@ -3,8 +3,10 @@
 `symbolgen-render::marks` (re-exported by the `symbolgen` facade) renders 14 non-barcode marks used
 for payment documents, optical mark recognition, camera calibration and print-quality testing.
 Every mark produces an RGBA raster page (PNG via `png()`) and a metadata JSON object (`meta`)
-carrying geometry coordinates and ground-truth data. All text is drawn with the built-in
-self-authored 5x7 font — no third-party font licence is required.
+carrying geometry coordinates and ground-truth data. Body text is drawn with an embedded vector
+face: subsets of Lato Regular and Lato Bold (SIL Open Font License 1.1, see
+`LICENSES/Lato-OFL.txt`) rasterised with `ab_glyph` for real outlines, lowercase and
+proportional widths.
 
 ## API matrix
 

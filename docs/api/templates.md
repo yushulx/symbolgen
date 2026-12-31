@@ -4,10 +4,18 @@ SymbolGen ships 12 built-in document and label templates in `symbolgen-render` (
 the `symbolgen` facade). Each template takes one JSON request and produces two outputs from the
 same layout:
 
-1. **RGBA raster page** (PNG via `png()`), drawn with a self-authored 5x7 bitmap font so no
-   third-party font licence is required.
+1. **RGBA raster page** (PNG via `png()`). Body text uses an embedded vector face — subsets
+   of Lato Regular and Lato Bold (SIL Open Font License 1.1, `LICENSES/Lato-OFL.txt`) rasterised
+   with `ab_glyph` for real outlines, lowercase, descenders, proportional widths and two weights.
+   MRZ bands use the embedded OCR-B outlines (`mrz_ocrb.rs`); barcode HRI rectangles in SVG
+   output keep the built-in 5x7 bitmap glyphs so exported SVG never depends on installed fonts.
 2. **Metadata JSON** (`meta`): physical page size, raster size and template-specific fields
    (barcodes, check digits, sample notices).
+
+The `aamva_card` front follows a security-card layout: gradient header with jurisdiction and
+IIN, portrait frame, a two-column label/value grid and a guilloche pattern with a rotated
+`SPECIMEN` / `NOT A REAL ID` watermark; the back carries the jurisdiction header, the compact
+LIC/DOB/CLASS/DCF data block, the PDF417 panel and a dark right-hand stripe.
 
 Templates never issue live credentials or real IDs: identity, travel and tax-stamp templates carry
 `SPECIMEN`, `TEST ONLY` or `NOT VALID` notices by design. `tax_stamp_scene_label` always stamps

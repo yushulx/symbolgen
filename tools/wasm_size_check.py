@@ -8,8 +8,10 @@ import sys
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "sdks" / "web"
+# Budgets include the embedded Lato Regular/Bold subsets (~48 KB) and the
+# ab_glyph outline rasteriser used for vector text in templates and marks.
 BUDGETS = [
-    ("symbolgen_bg.wasm", 1_700_000, 650_000),
+    ("symbolgen_bg.wasm", 1_800_000, 720_000),
     ("symbolgen_synth_bg.wasm", 1_800_000, 700_000),
 ]
 
@@ -38,7 +40,7 @@ def main() -> int:
         if "synth" in path.name:
             ok = check(path, 1_800_000, 700_000)
         else:
-            ok = check(path, 1_700_000, 650_000)
+            ok = check(path, 1_800_000, 720_000)
     else:
         ok = True
         for name, raw_limit, gzip_limit in BUDGETS:

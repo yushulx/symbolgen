@@ -7,7 +7,7 @@ const resolved = require.resolve('@yushulx/symbolgen');
 
 (async () => {
   const sg = await pkg.SymbolGen.init();
-  assert.equal(sg.version, '0.4.0');
+  assert.equal(sg.version, '0.4.1');
   const png = sg.toPng({ symbology: 'qrcode', text: 'CJS', scale: 4 });
   assert.ok(png instanceof Uint8Array && png[0] === 0x89 && png[1] === 0x50);
   const synth = require('@yushulx/symbolgen/synth');

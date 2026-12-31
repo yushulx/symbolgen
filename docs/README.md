@@ -44,7 +44,7 @@ Every link below resolves to the newest release, and every tag `vX.Y.Z` keeps th
 | Checksums | — | [`SHA256SUMS.txt`](https://github.com/yushulx/symbolgen/releases/latest/download/SHA256SUMS.txt) | SHA-256 of every archive in the release | — |
 
 Every archive also contains `README.md`, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`,
-`LICENSES/BWIPP-MIT.txt` and `LICENSES/OCR-B-OFL.txt`.
+`LICENSES/BWIPP-MIT.txt`, `LICENSES/OCR-B-OFL.txt` and `LICENSES/Lato-OFL.txt`.
 
 Verify a download before unpacking:
 
@@ -64,7 +64,7 @@ Invoke-WebRequest -Uri https://github.com/yushulx/symbolgen/releases/latest/down
 Expand-Archive .\symbolgen-windows-x64.zip -DestinationPath symbolgen
 ```
 
-Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.4.0`).
+Release tags follow `vX.Y.Z` and match the workspace version in `Cargo.toml` (currently `0.4.1`).
 Archives are written with fixed timestamps so identical inputs produce identical files and stable
 checksums.
 

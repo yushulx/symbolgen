@@ -23,7 +23,7 @@ const { SymbolGen, SymbolGenSymbol, default: DefaultSymbolGen } = await import('
 assert.equal(SymbolGen, DefaultSymbolGen, 'default export should be SymbolGen');
 
 const sg = await SymbolGen.init();
-assert.equal(sg.version, '0.4.0');
+assert.equal(sg.version, '0.4.1');
 assert.ok((await SymbolGen.init()) instanceof SymbolGen, 'repeated init should reuse the wasm instance');
 
 const symbologies = sg.listSymbologies();
@@ -84,14 +84,14 @@ assert.throws(() => sg.toPng({ symbology: 'not-a-symbology', text: 'X' }), Error
 const low = await import('@yushulx/symbolgen/wasm');
 const lowWasmPath = fileURLToPath(import.meta.resolve('@yushulx/symbolgen/symbolgen_bg.wasm'));
 low.initSync({ module: readFileSync(lowWasmPath) });
-assert.equal(low.version(), '0.4.0');
+assert.equal(low.version(), '0.4.1');
 assertPng(low.render_png(JSON.stringify(qrRequest)), 'low-level render_png');
 assert.equal(low.list_symbologies().includes('qrcode'), true);
 
 // ---- synth module ------------------------------------------------------------
 assert.match(import.meta.resolve('@yushulx/symbolgen/synth'), /symbolgen-synth\.node\.mjs$/);
 const { SymbolGenSynth } = await import('@yushulx/symbolgen/synth');
-assert.equal(await SymbolGenSynth.version(), '0.4.0');
+assert.equal(await SymbolGenSynth.version(), '0.4.1');
 const backgroundNames = await SymbolGenSynth.barcodeBackgroundNames();
 assert.equal(backgroundNames.length, 36);
 

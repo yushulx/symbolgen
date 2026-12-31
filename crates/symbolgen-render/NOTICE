@@ -32,6 +32,14 @@ Third-party notices
    LICENSES/OCR-B-OFL.txt. This project's embedded outline data is a modified representation
    and is not distributed under the OCR-B Reserved Font Name.
 
+3. Lato font (SIL Open Font License 1.1, Reserved Font Name "Lato")
+   Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic (team@latofonts.com)
+   The vector body text used by document templates and marks is rendered from subsets of
+   Lato Regular and Lato Bold (`crates/symbolgen-render/assets/Lato-Regular-subset.ttf`,
+   `Lato-Bold-subset.ttf`) with the `ab_glyph` crate. The subsets are unmodified glyph
+   extractions and are distributed under the SIL Open Font License 1.1. The full license
+   text is included in LICENSES/Lato-OFL.txt.
+
 Normative standards tables (ISO/IEC 15417, 15420, 15438, 16022, 18004, 24724,
 ISO/IEC 15424 AIM symbology identifiers, ISO 3166 / ICAO Doc 9303, AAMVA DL/ID
 Card Design Standard, IATA Resolution 792, EMVCo QR Code Specification) are

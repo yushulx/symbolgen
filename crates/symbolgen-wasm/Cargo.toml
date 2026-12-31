@@ -12,8 +12,8 @@ authors.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-symbolgen = { path = "../symbolgen", version = "0.4.0" }
-symbolgen-core = { path = "../symbolgen-core", version = "0.4.0" }
+symbolgen = { path = "../symbolgen", version = "0.4.1" }
+symbolgen-core = { path = "../symbolgen-core", version = "0.4.1" }
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

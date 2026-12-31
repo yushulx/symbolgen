@@ -1,8 +1,9 @@
 //! Non-barcode machine-readable marks: MICR, OMR, calibration charts,
 //! print-quality cards, OCR receipts/text blocks, stamps, signatures and
-//! microtext. Every mark renders to RGBA and PNG using a self-authored built-in
-//! font (no third-party font licence required).
+//! microtext. Every mark renders to RGBA and PNG using the embedded vector
+//! text face (Lato, SIL OFL 1.1).
 
+use crate::canvas::Canvas;
 use crate::templates::{Doc, TextAlign, BLACK, GRAY, INK, WHITE};
 use crate::{encode_png_image, RgbaImage};
 use serde_json::{json, Value};
@@ -1178,10 +1179,6 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
         &EncodeOptions::default(),
     )
     .map_err(|e| e.to_string())?;
-    let (code_cols, _, _) = code.core_matrix();
-    let quiet_modules = code.meta.quiet_zone as f64;
-    let module_mm = (width_mm - 2.0 * margin) / (code_cols as f64 + 2.0 * quiet_modules);
-    let quiet_mm = quiet_modules * module_mm;
     let line_h = size_mm * 1.7;
     let header_lines = 5usize;
     let item_lines = items.len();
@@ -1189,12 +1186,10 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
     let barcode_h = 18.0 * 0.55;
     let footer_lines = 2usize;
     let gap_before_barcode = 1.5;
-    // Text is drawn from its baseline, so leave room for the glyph height.
+    // Text starts at its cap-top; the barcode block is bars only (`linear_symbol`
+    // draws bars from the given y with no quiet band), plus the gap below.
     let gap_after_barcode = size_mm + 0.8;
-    // linear_symbol leaves a quiet-zone band above and below the bars; the
-    // receipt layout cancels the top band so the bars start right below the
-    // totals block and budgets the bottom band into the height.
-    let barcode_block_h = gap_before_barcode + quiet_mm + barcode_h + quiet_mm + gap_after_barcode;
+    let barcode_block_h = gap_before_barcode + barcode_h + gap_after_barcode;
     let height_mm = margin * 2.0
         + (header_lines + item_lines + total_lines + footer_lines) as f64 * line_h
         + barcode_block_h;
@@ -1223,32 +1218,69 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
     push_line(&mut doc, &mut lines_meta, &store, true, true);
     push_line(&mut doc, &mut lines_meta, &address, true, false);
     push_line(&mut doc, &mut lines_meta, "TEL: +1 555 0100", true, false);
-    let max_chars = (((width_mm - 2.0 * margin) / (size_mm * 6.0 / 7.0)).floor() as usize).max(16);
-    let sep = "-".repeat(max_chars.max(10));
-    let qty_w = 4usize;
-    let amount_w = 7usize;
-    let name_w = max_chars.saturating_sub(qty_w + amount_w).max(8);
+    let avail = width_mm - 2.0 * margin;
+    // The face is proportional, so columns are aligned by measured width instead of
+    // space padding; separator dashes are counted to span the printable width.
+    let dash_w = (Canvas::text_width("-", size_mm * doc.ppm, false) / doc.ppm).max(0.1);
+    let sep = "-".repeat(((avail / dash_w).floor() as usize).max(10));
+    let right = width_mm - margin;
+    let amount_right = right;
+    let amount_col = (Canvas::text_width("AMOUNT", size_mm * doc.ppm, true)
+        .max(Canvas::text_width("000.00", size_mm * doc.ppm, false))
+        / doc.ppm)
+        .max(8.0);
+    let qty_right = right - amount_col - 3.0;
+    let push_cols = |doc: &mut Doc,
+                     lines_meta: &mut Vec<String>,
+                     name: &str,
+                     qty: &str,
+                     amount: &str,
+                     bold: bool| {
+        let y = y_cell.get();
+        let name_max = (qty_right - margin - 2.5).max(8.0);
+        doc.text_fit(
+            margin,
+            y,
+            name,
+            size_mm,
+            INK,
+            TextAlign::Left,
+            name_max,
+            bold,
+        );
+        if !qty.is_empty() {
+            doc.text(qty_right, y, qty, size_mm, INK, TextAlign::Right, bold);
+        }
+        if !amount.is_empty() {
+            doc.text(
+                amount_right,
+                y,
+                amount,
+                size_mm,
+                INK,
+                TextAlign::Right,
+                bold,
+            );
+        }
+        lines_meta.push(match (qty.is_empty(), amount.is_empty()) {
+            (true, true) => name.to_string(),
+            (true, false) => format!("{name} {amount}"),
+            _ => format!("{name} {qty} {amount}"),
+        });
+        y_cell.set(y + line_h);
+    };
     push_line(&mut doc, &mut lines_meta, &sep, false, false);
-    push_line(
-        &mut doc,
-        &mut lines_meta,
-        &format!(
-            "{:<name_w$}{:>qty_w$}{:>amount_w$}",
-            "ITEM", "QTY", "AMOUNT"
-        ),
-        false,
-        true,
-    );
+    push_cols(&mut doc, &mut lines_meta, "ITEM", "QTY", "AMOUNT", true);
     let mut subtotal = 0.0;
     for (name, qty, price) in &items {
         let total = *qty as f64 * *price;
         subtotal += total;
-        let label: String = name.chars().take(name_w).collect();
-        push_line(
+        push_cols(
             &mut doc,
             &mut lines_meta,
-            &format!("{:<name_w$}{:>qty_w$}{:>amount_w$.2}", label, qty, total),
-            false,
+            name,
+            &qty.to_string(),
+            &format!("{total:.2}"),
             false,
         );
     }
@@ -1256,48 +1288,58 @@ fn render_receipt(request: &Value) -> Result<MarkOutput, String> {
     let tax = (subtotal * tax_rate * 100.0).round() / 100.0;
     let total = subtotal + tax;
     let change = payment - total;
-    let value_w = 9usize;
-    let label_w = max_chars.saturating_sub(value_w).max(8);
-    let row = |label: &str, value: f64| format!("{:<label_w$}{:>value_w$.2}", label, value);
-    push_line(
+    push_cols(
         &mut doc,
         &mut lines_meta,
-        &row("SUBTOTAL", subtotal),
-        false,
+        "SUBTOTAL",
+        "",
+        &format!("{subtotal:.2}"),
         false,
     );
-    push_line(
+    push_cols(
         &mut doc,
         &mut lines_meta,
-        &row(&format!("TAX {:.0}%", tax_rate * 100.0), tax),
-        false,
+        &format!("TAX {:.0}%", tax_rate * 100.0),
+        "",
+        &format!("{tax:.2}"),
         false,
     );
-    push_line(&mut doc, &mut lines_meta, &row("TOTAL", total), false, true);
-    push_line(
+    push_cols(
         &mut doc,
         &mut lines_meta,
-        &row("CASH", payment),
-        false,
+        "TOTAL",
+        "",
+        &format!("{total:.2}"),
+        true,
+    );
+    push_cols(
+        &mut doc,
+        &mut lines_meta,
+        "CASH",
+        "",
+        &format!("{payment:.2}"),
         false,
     );
-    push_line(
+    push_cols(
         &mut doc,
         &mut lines_meta,
-        &row("CHANGE", change),
-        false,
+        "CHANGE",
+        "",
+        &format!("{change:.2}"),
         false,
     );
     let bar_top = y_cell.get() + gap_before_barcode;
+    // `linear_symbol` draws bar tops at the given y (no quiet band), so leave the
+    // block gap explicitly instead of shifting by `quiet_mm` into the totals row.
     doc.linear_symbol(
         &code,
         margin,
-        bar_top - quiet_mm,
+        bar_top,
         width_mm - 2.0 * margin,
         barcode_h,
         INK,
     );
-    y_cell.set(bar_top + barcode_h + quiet_mm + gap_after_barcode);
+    y_cell.set(bar_top + barcode_h + gap_after_barcode);
     push_line(&mut doc, &mut lines_meta, &barcode_text, true, false);
     push_line(
         &mut doc,
@@ -1353,13 +1395,19 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
     // Keep each arc within ~150 degrees so long legends shrink to fit instead
     // of wrapping into the stars and the centre word.
     let max_arc = 150.0f64.to_radians();
-    let fit_glyph = |text: &str, radius: f64| -> f64 {
+    let ppm = doc.ppm;
+    // Average advance pitch of the proportional legend at the preferred cap height.
+    let pitch_at_base = move |text: &str| -> f64 {
         let chars = text.chars().count().max(1) as f64;
-        base_glyph.min(max_arc * radius / (chars * 6.0 / 7.0))
+        Canvas::text_width(text, base_glyph * ppm, true) / ppm / chars
+    };
+    let fit_glyph = |text: &str, radius: f64| -> f64 {
+        let pitch = pitch_at_base(text);
+        base_glyph.min(max_arc * radius / (pitch * text.chars().count().max(1) as f64))
     };
     let top_radius = r - 5.2;
     let top_glyph = fit_glyph(&top_text, top_radius);
-    let step = (top_glyph * 6.0 / 7.0) / top_radius;
+    let step = pitch_at_base(&top_text) * (top_glyph / base_glyph) / top_radius;
     doc.canvas.draw_text_arc(
         cx * doc.ppm,
         cy * doc.ppm,
@@ -1367,13 +1415,13 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         -std::f64::consts::FRAC_PI_2,
         step,
         &top_text,
-        top_glyph * doc.ppm / 7.0,
+        top_glyph * doc.ppm,
         [color[0], color[1], color[2], 255],
         true,
     );
     let bottom_radius = r - 5.4;
     let bottom_glyph = fit_glyph(&bottom_text, bottom_radius);
-    let step_b = (bottom_glyph * 6.0 / 7.0) / bottom_radius;
+    let step_b = pitch_at_base(&bottom_text) * (bottom_glyph / base_glyph) / bottom_radius;
     doc.canvas.draw_text_arc(
         cx * doc.ppm,
         cy * doc.ppm,
@@ -1381,7 +1429,7 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         std::f64::consts::FRAC_PI_2,
         -step_b,
         &bottom_text,
-        bottom_glyph * doc.ppm / 7.0,
+        bottom_glyph * doc.ppm,
         [color[0], color[1], color[2], 255],
         false,
     );
@@ -1397,8 +1445,7 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         );
     }
     let center_avail = 2.0 * (r - 8.6);
-    let center_count = center_text.chars().count().max(1) as f64;
-    let center_glyph = (center_avail / (center_count * 6.0 / 7.0)).min(4.2);
+    let center_glyph = doc.fit_size(&center_text, 4.4, center_avail);
     doc.text(
         cx,
         cy - 3.6,
@@ -1417,7 +1464,8 @@ fn render_stamp(request: &Value) -> Result<MarkOutput, String> {
         TextAlign::Center,
         true,
     );
-    let underline = (center_count * center_glyph * 6.0 / 7.0 * 0.3).clamp(4.0, 8.5);
+    let center_w = Canvas::text_width(&center_text, center_glyph * doc.ppm, true) / doc.ppm;
+    let underline = (center_w * 0.3).clamp(4.0, 8.5);
     doc.line(
         cx - underline,
         cy + 1.3,

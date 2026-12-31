@@ -1,8 +1,9 @@
 //! Data-driven document and label templates rendered to RGBA / PNG.
 //!
 //! Every template accepts a JSON request (`fields` plus optional `dpi`) and
-//! produces a raster page. Text and barcodes are drawn with the built-in 5x7
-//! bitmap font and module grid.
+//! produces a raster page. Body text is drawn with the embedded vector face
+//! (Lato Regular/Bold, SIL OFL 1.1); MRZ bands use the embedded OCR-B outlines
+//! and barcodes use the module grid.
 
 use crate::canvas::Canvas;
 use crate::logo::evaluate_logo_budget;
@@ -216,6 +217,8 @@ impl Doc {
     }
 
     /// Draws text with its cap-height box starting at `y_top_mm`.
+    /// `size_mm` is the capital-letter height; lowercase and descenders extend below
+    /// the box by the font's natural proportions.
     pub(crate) fn text(
         &mut self,
         x: f64,
@@ -226,24 +229,67 @@ impl Doc {
         align: TextAlign,
         bold: bool,
     ) {
-        let scale = (size_mm * self.ppm / 7.0).max(0.5);
-        let px = x * self.ppm;
-        let py = y_top * self.ppm;
+        let cap_px = (size_mm * self.ppm).max(0.5);
+        let baseline = y_top * self.ppm + cap_px;
         let rgba = [color[0], color[1], color[2], 255];
-        // The built-in 5x7 font has a single stroke weight; a small sub-pixel offset
-        // gives bold text a heavier weight without changing the metrics.
-        let offsets: [f64; 2] = [0.0, if bold { scale * 0.22 } else { 0.0 }];
-        for (index, dx) in offsets.iter().enumerate() {
-            if index == 1 && !bold {
-                break;
-            }
-            let x0 = px + dx;
-            match align {
-                TextAlign::Left => self.canvas.draw_text(x0, py, text, scale, rgba),
-                TextAlign::Center => self.canvas.draw_text_centered(x0, py, text, scale, rgba),
-                TextAlign::Right => self.canvas.draw_text_right(x0, py, text, scale, rgba),
-            }
-        }
+        let pen_x = match align {
+            TextAlign::Left => x * self.ppm,
+            TextAlign::Center => x * self.ppm - Canvas::text_width(text, cap_px, bold) / 2.0,
+            TextAlign::Right => x * self.ppm - Canvas::text_width(text, cap_px, bold),
+        };
+        self.canvas
+            .draw_text(pen_x, baseline, text, cap_px, bold, rgba);
+    }
+
+    /// Draws text with extra letter spacing (`tracking` is in cap-height units, 0 = normal).
+    pub(crate) fn text_tracked(
+        &mut self,
+        x: f64,
+        y_top: f64,
+        text: &str,
+        size_mm: f64,
+        color: [u8; 3],
+        align: TextAlign,
+        bold: bool,
+        tracking: f64,
+    ) {
+        let cap_px = (size_mm * self.ppm).max(0.5);
+        let baseline = y_top * self.ppm + cap_px;
+        let tracking_px = tracking * cap_px;
+        let rgba = [color[0], color[1], color[2], 255];
+        let width = Canvas::text_width_tracked(text, cap_px, bold, tracking_px);
+        let pen_x = match align {
+            TextAlign::Left => x * self.ppm,
+            TextAlign::Center => x * self.ppm - width / 2.0,
+            TextAlign::Right => x * self.ppm - width,
+        };
+        self.canvas
+            .draw_text_tracked(pen_x, baseline, text, cap_px, bold, tracking_px, rgba);
+    }
+
+    pub(crate) fn header_gradient(
+        &mut self,
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        radius: f64,
+        left: [u8; 3],
+        right: [u8; 3],
+    ) {
+        self.canvas.fill_header_gradient(
+            x * self.ppm,
+            y * self.ppm,
+            w * self.ppm,
+            h * self.ppm,
+            radius * self.ppm,
+            [left[0], left[1], left[2], 255],
+            [right[0], right[1], right[2], 255],
+        );
+    }
+
+    pub(crate) fn round_corners(&mut self, radius_mm: f64) {
+        self.canvas.round_corners(radius_mm * self.ppm);
     }
 
     /// Width of `text` in millimetres at the given font size.
@@ -251,16 +297,18 @@ impl Doc {
         if text.is_empty() {
             return 0.0;
         }
-        let scale = (size_mm * self.ppm / 7.0).max(0.5);
-        Canvas::text_width(text, scale) / self.ppm
+        let cap_px = (size_mm * self.ppm).max(0.5);
+        Canvas::text_width(text, cap_px, false) / self.ppm
     }
 
     /// Returns the font size to use so that `text` fits inside `max_width_mm`.
+    /// Measured with the Bold weight (slightly wider) so Bold fits never overflow.
     pub(crate) fn fit_size(&self, text: &str, preferred_mm: f64, max_width_mm: f64) -> f64 {
         if text.is_empty() || max_width_mm <= 0.0 {
             return preferred_mm;
         }
-        let width = self.text_width(text, preferred_mm);
+        let cap_px = (preferred_mm * self.ppm).max(0.5);
+        let width = Canvas::text_width(text, cap_px, true) / self.ppm;
         if width > max_width_mm && width > 0.0 {
             (preferred_mm * max_width_mm / width).max(0.8)
         } else {
@@ -316,15 +364,16 @@ impl Doc {
         size_mm: f64,
         angle: f64,
         color: [u8; 3],
-        _bold: bool,
+        bold: bool,
     ) {
-        let scale = (size_mm * self.ppm / 7.0).max(0.5);
+        let cap_px = (size_mm * self.ppm).max(0.5);
         self.canvas.draw_text_rotated(
             cx * self.ppm,
             cy * self.ppm,
             text,
-            scale,
+            cap_px,
             angle,
+            bold,
             [color[0], color[1], color[2], 255],
         );
     }
@@ -468,7 +517,9 @@ pub(crate) const BLACK: [u8; 3] = [20, 20, 20];
 pub(crate) const INK: [u8; 3] = [16, 16, 16];
 pub(crate) const WHITE: [u8; 3] = [255, 255, 255];
 pub(crate) const GRAY: [u8; 3] = [110, 110, 110];
-pub(crate) const HEADER: [u8; 3] = [32, 54, 82];
+/// Shared header gradient used by every template header band.
+pub(crate) const HEADER_L: [u8; 3] = [29, 63, 143];
+pub(crate) const HEADER_R: [u8; 3] = [57, 109, 213];
 
 fn render_bare_symbol(
     fields: &Value,
@@ -578,27 +629,6 @@ fn resize_rgba(img: &RgbaImage, width: u32, height: u32) -> RgbaImage {
         height,
         data: out,
     }
-}
-
-fn format_date_display(raw: &str) -> String {
-    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() == 8 {
-        let year_first = digits[0..4]
-            .parse::<u32>()
-            .map(|v| (1900..=2099).contains(&v))
-            .unwrap_or(false);
-        let year_last = digits[4..8]
-            .parse::<u32>()
-            .map(|v| (1900..=2099).contains(&v))
-            .unwrap_or(false);
-        if year_first {
-            return format!("{}-{}-{}", &digits[0..4], &digits[4..6], &digits[6..8]);
-        }
-        if year_last {
-            return format!("{}-{}-{}", &digits[4..8], &digits[0..2], &digits[2..4]);
-        }
-    }
-    raw.to_string()
 }
 
 /// Draws a barcode inside a box, adapting to 2D matrices, wide stacked symbols and linear codes.
@@ -765,7 +795,15 @@ fn render_gs1_shipping_label(fields: &Value, dpi: f64) -> Result<TemplateOutput,
 
     // Header band.
     let header_bottom = 18.0;
-    doc.rect(2.0, 2.0, width - 4.0, header_bottom - 2.0, HEADER);
+    doc.header_gradient(
+        2.0,
+        2.0,
+        width - 4.0,
+        header_bottom - 2.0,
+        1.0,
+        HEADER_L,
+        HEADER_R,
+    );
     let spec_w = doc.text_width("SPECIMEN", 2.3);
     doc.text(
         width - margin,
@@ -913,7 +951,7 @@ fn split_hri_groups(hri: &str) -> String {
     els.iter()
         .map(|e| format!("({}){}", e.ai, e.value))
         .collect::<Vec<_>>()
-        .join("  ")
+        .join(" ")
 }
 
 fn ean13_from_gtin14(gtin: &str) -> String {
@@ -942,7 +980,15 @@ fn render_gs1_sunrise(fields: &Value, dpi: f64) -> Result<TemplateOutput, String
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
     doc.stroke_rect(1.2, 1.2, width - 2.4, height - 2.4, 0.3, BLACK);
     let header_bottom = 8.2;
-    doc.rect(1.2, 1.2, width - 2.4, header_bottom - 1.2, HEADER);
+    doc.header_gradient(
+        1.2,
+        1.2,
+        width - 2.4,
+        header_bottom - 1.2,
+        0.8,
+        HEADER_L,
+        HEADER_R,
+    );
     let spec_w = doc.text_width("SPECIMEN", 1.9);
     doc.text(
         width - 3.5,
@@ -1110,7 +1156,15 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
 
     // Header band.
     let header_bottom = 10.5;
-    doc.rect(1.2, 1.2, width - 2.4, header_bottom - 1.2, HEADER);
+    doc.header_gradient(
+        1.2,
+        1.2,
+        width - 2.4,
+        header_bottom - 1.2,
+        0.8,
+        HEADER_L,
+        HEADER_R,
+    );
     let spec_w = doc.text_width("SPECIMEN", 2.0);
     doc.text(
         width - 4.0,
@@ -1188,7 +1242,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     doc.text_fit(
         x,
         29.4,
-        &format!("PI (10) {lot}   (17) {expiry}"),
+        &format!("PI (10) {lot}  (17) {expiry}"),
         2.15,
         INK,
         TextAlign::Left,
@@ -1198,7 +1252,7 @@ fn render_gs1_udi(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     doc.text_fit(
         x,
         33.6,
-        &format!("PI (11) {production}   (21) {serial}"),
+        &format!("PI (11) {production}  (21) {serial}"),
         2.15,
         INK,
         TextAlign::Left,
@@ -1255,6 +1309,72 @@ fn default_aamva_record() -> Value {
     })
 }
 
+fn format_date_us(raw: &str) -> String {
+    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() == 8 {
+        let year_first = digits[0..4]
+            .parse::<u32>()
+            .map(|v| (1900..=2099).contains(&v))
+            .unwrap_or(false);
+        if year_first {
+            return format!("{}/{}/{}", &digits[4..6], &digits[6..8], &digits[0..4]);
+        }
+        let year_last = digits[4..8]
+            .parse::<u32>()
+            .map(|v| (1900..=2099).contains(&v))
+            .unwrap_or(false);
+        if year_last {
+            return format!("{}/{}/{}", &digits[0..2], &digits[2..4], &digits[4..8]);
+        }
+    }
+    raw.to_string()
+}
+
+const AAMVA_INK: [u8; 3] = [10, 22, 46];
+const AAMVA_LABEL: [u8; 3] = [108, 121, 142];
+const AAMVA_MUTED: [u8; 3] = [146, 155, 170];
+const AAMVA_WAVE: [u8; 3] = [231, 237, 247];
+const AAMVA_PINK: [u8; 3] = [244, 206, 210];
+const AAMVA_PHOTO_BG: [u8; 3] = [221, 227, 236];
+const AAMVA_PHOTO_FG: [u8; 3] = [178, 189, 205];
+const AAMVA_PHOTO_BORDER: [u8; 3] = [198, 205, 216];
+const AAMVA_STRIPE: [u8; 3] = [43, 47, 54];
+
+/// Fine wavy guilloche lines across the card face, like security-printed card stock.
+fn draw_card_guilloche(doc: &mut Doc, width: f64, height: f64) {
+    let step = 0.95;
+    let mut k = 0usize;
+    let mut base = 0.4;
+    while base < height + 1.0 {
+        let mut prev: Option<(f64, f64)> = None;
+        let mut x = -1.0;
+        while x <= width + 1.0 {
+            let y = base
+                + (x * 0.55 + k as f64 * 1.7).sin() * 0.30
+                + (x * 0.21 + k as f64 * 0.6).cos() * 0.16;
+            if let Some((px, py)) = prev {
+                doc.line(px, py, x, y, 0.09, AAMVA_WAVE);
+            }
+            prev = Some((x, y));
+            x += 2.0;
+        }
+        base += step;
+        k += 1;
+    }
+}
+
+/// Pink two-line security watermark ("SPECIMEN" + "NOT A REAL ID") rotated clockwise.
+fn draw_card_watermark(doc: &mut Doc, cx: f64, cy: f64) {
+    let angle = -0.50f64;
+    doc.rotated_text(cx, cy, "SPECIMEN", 3.9, angle, AAMVA_PINK, true);
+    let (ox, oy) = (-3.4, 3.25);
+    let cos = angle.cos();
+    let sin = angle.sin();
+    let sx = cx + ox * cos - oy * sin;
+    let sy = cy + ox * sin + oy * cos;
+    doc.rotated_text(sx, sy, "NOT A REAL ID", 1.5, angle, AAMVA_PINK, true);
+}
+
 fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String> {
     let width = 85.6;
     let height = 54.0;
@@ -1266,283 +1386,262 @@ fn render_aamva_card(fields: &Value, dpi: f64) -> Result<TemplateOutput, String>
         obj.entry("cardType".to_string())
             .or_insert_with(|| json!("DL"));
     }
-    let mut doc = Doc::new(width, height, dpi, [247, 245, 239, 255]);
-    doc.stroke_rect(1.0, 1.0, width - 2.0, height - 2.0, 0.25, [170, 168, 160]);
-    doc.rect(1.0, 1.0, width - 2.0, 7.6, HEADER);
-    let state = str_or(&record, "jurisdiction", "CA");
-    let state_name = aamva::find_jurisdiction(&state)
-        .map(|r| r.1.to_string())
-        .unwrap_or_else(|| state.clone());
+    let state = str_or(&record, "jurisdiction", "CA").to_uppercase();
+    let (state_name, iin) = match aamva::find_jurisdiction(&state) {
+        Some(row) => (row.1.to_string(), row.2.to_string()),
+        None => (state.clone(), String::new()),
+    };
     let card_type = str_or(&record, "cardType", "DL").to_ascii_uppercase();
     let card_label = if card_type == "ID" {
         "IDENTIFICATION CARD"
     } else {
         "DRIVER LICENSE"
     };
-    let title = format!("{state_name} - {card_label}");
-    let spec_w = doc.text_width("SPECIMEN", 1.9);
-    let title_size = doc.fit_size(&title, 2.3, width - 8.0 - spec_w - 3.0);
-    doc.text(
-        3.2,
-        1.0 + (7.6 - title_size) / 2.0 + 0.15,
-        &title,
-        title_size,
-        WHITE,
-        TextAlign::Left,
-        true,
-    );
-    doc.text(
-        width - 3.2,
-        3.5,
-        "SPECIMEN",
-        1.9,
-        [200, 210, 225],
-        TextAlign::Right,
-        true,
-    );
     let mut meta = json!({"side": side, "jurisdiction": state, "cardType": record["cardType"]});
 
+    let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
+    draw_card_guilloche(&mut doc, width, height);
+
     if side == "back" {
-        // Decorative magnetic stripe.
-        doc.rect(1.0, 10.0, width - 2.0, 7.5, [38, 38, 38]);
+        // Watermark sits behind the barcode panel and the dark stripe.
+        draw_card_watermark(&mut doc, 43.0, 23.2);
+
+        // Header block.
         doc.text(
-            3.2,
-            12.4,
-            "SPECIMEN MAGNETIC STRIPE (DECORATIVE)",
-            1.7,
-            [190, 190, 190],
+            2.7,
+            3.45,
+            &format!("{state_name} \u{2014} {state}"),
+            2.05,
+            AAMVA_INK,
+            TextAlign::Left,
+            true,
+        );
+        let sub = if iin.is_empty() {
+            format!("AAMVA PDF417 \u{00B7} {card_type} subfile")
+        } else {
+            format!("AAMVA PDF417 \u{00B7} IIN {iin} \u{00B7} {card_type} subfile")
+        };
+        doc.text_tracked(
+            2.7,
+            6.6,
+            &sub,
+            1.0,
+            AAMVA_MUTED,
             TextAlign::Left,
             false,
+            0.02,
         );
+
+        // Compact data block.
+        let license = str_or(&record, "licenseNumber", "");
+        let dob = format_date_us(&str_or(&record, "birthDate", ""));
+        let exp = format_date_us(&str_or(&record, "expiryDate", ""));
+        let class = str_or(&record, "vehicleClass", "C");
+        let restrictions = str_or(&record, "restrictions", "NONE");
+        let endorsements = str_or(&record, "endorsements", "NONE");
+        let dcf = str_or(&record, "documentDiscriminator", "");
+        let dcf = dcf.strip_prefix("DD").unwrap_or(&dcf).to_string();
+        let data_lines = [
+            format!("LIC {license}"),
+            format!("DOB {dob}  EXP {exp}"),
+            format!("CLASS {class}  REST {restrictions}  END {endorsements}"),
+            format!("DCF {dcf}"),
+        ];
+        for (index, line) in data_lines.iter().enumerate() {
+            doc.text_tracked(
+                2.7,
+                10.95 + index as f64 * 3.2,
+                line,
+                1.22,
+                AAMVA_INK,
+                TextAlign::Left,
+                true,
+                0.0,
+            );
+        }
+
+        // PDF417 panel: white patch so the watermark never shows through the symbol.
         let payload = aamva::build(&record)?;
         let pdf417 = encode_one("pdf417", &payload, None)?;
         let (cw, ch, _) = pdf417.core_matrix();
         let qz = pdf417.meta.quiet_zone as f64;
-        let area_x = 5.0;
-        let area_y = 20.0;
-        let area_w = width - 10.0;
-        let area_h = height - area_y - 11.5;
-        doc.rect(3.6, area_y - 1.2, width - 7.2, area_h + 2.4, WHITE);
-        let module_mm = (area_w / (cw as f64 + 2.0 * qz)).min(0.3);
-        let row_cap = ((area_h - 2.0 * qz * module_mm) / ch.max(1) as f64).max(0.4);
-        let row_mm = row_cap.min(2.0);
-        let drawn_w = (cw as f64 + 2.0 * qz) * module_mm;
+        let box_x = 2.7;
+        let box_y = 22.9;
+        let box_w = 65.6;
+        let box_h = 24.5;
+        doc.rect(box_x, box_y, box_w, box_h, WHITE);
+        let area_x = box_x + 0.6;
+        let area_y = box_y + 0.45;
+        let area_w = box_w - 1.2;
+        let area_h = box_h - 0.9;
+        let module_mm = area_w / (cw as f64 + 2.0 * qz);
+        let row_mm = ((area_h - 2.0 * qz * module_mm) / ch.max(1) as f64).clamp(0.45, 3.0);
         let drawn_h = ch as f64 * row_mm + 2.0 * qz * module_mm;
         doc.symbol_rows(
             &pdf417,
-            area_x + (area_w - drawn_w) / 2.0,
+            area_x,
             area_y + ((area_h - drawn_h) / 2.0).max(0.0),
             module_mm,
             row_mm,
             INK,
         );
-        doc.text(
+
+        // Right-hand dark panel and footer.
+        doc.rect(73.85, 2.3, 8.3, 49.3, AAMVA_STRIPE);
+        doc.text_tracked(
             width / 2.0,
-            height - 9.0,
-            "PDF417 - AAMVA DATA BODY (TEST DATA)",
-            1.55,
-            GRAY,
+            50.95,
+            "SAMPLE DATA \u{2014} FOR SCANNER TESTING ONLY",
+            0.9,
+            AAMVA_MUTED,
             TextAlign::Center,
             false,
+            0.04,
         );
-        doc.text(
-            width / 2.0,
-            height - 4.6,
-            "NOT A REAL IDENTITY DOCUMENT - SPECIMEN ONLY",
-            1.55,
-            GRAY,
-            TextAlign::Center,
-            false,
-        );
+
         meta["aamvaLength"] = json!(payload.len());
         meta["aamvaVersion"] = json!(str_or(&record, "version", "10"));
         meta["payloadPreview"] = json!(payload.chars().take(80).collect::<String>());
     } else {
-        // Portrait placeholder.
-        let px = 4.0;
-        let py = 11.2;
-        let pw = 18.0;
-        let ph = 23.0;
-        doc.rect(px, py, pw, ph, [218, 222, 228]);
-        doc.stroke_rect(px, py, pw, ph, 0.2, [120, 125, 132]);
-        doc.fill_circle(px + pw / 2.0, py + 7.4, 4.0, [148, 156, 168]);
-        doc.fill_ellipse(px + pw / 2.0, py + ph - 6.2, 7.4, 5.9, [148, 156, 168]);
+        // Watermark behind the header band and the field grid.
+        draw_card_watermark(&mut doc, 46.8, 25.2);
+        doc.header_gradient(0.0, 0.0, width, 8.6, 1.6, HEADER_L, HEADER_R);
+        doc.text_tracked(
+            3.0,
+            2.0,
+            card_label,
+            1.95,
+            WHITE,
+            TextAlign::Left,
+            true,
+            0.0,
+        );
+        let subtitle = if iin.is_empty() {
+            format!("{} \u{00B7} {}", state_name.to_uppercase(), state)
+        } else {
+            format!(
+                "{} \u{00B7} {} \u{00B7} IIN {}",
+                state_name.to_uppercase(),
+                state,
+                iin
+            )
+        };
+        doc.text_tracked(
+            3.0,
+            5.45,
+            &subtitle,
+            1.1,
+            [228, 237, 251],
+            TextAlign::Left,
+            false,
+            0.02,
+        );
 
-        let col_x = 25.0;
-        let col_w = width - 4.0 - col_x;
+        // Portrait placeholder.
+        let px = 2.7;
+        let py = 10.9;
+        let pw = 15.6;
+        let ph = 21.0;
+        doc.rect(px, py, pw, ph, AAMVA_PHOTO_BG);
+        doc.stroke_rect(px, py, pw, ph, 0.16, AAMVA_PHOTO_BORDER);
+        doc.fill_circle(px + pw / 2.0, py + 5.55, 3.35, AAMVA_PHOTO_FG);
+        doc.fill_ellipse(px + pw / 2.0, py + 16.0, 5.85, 4.55, AAMVA_PHOTO_FG);
+        doc.text_tracked(
+            px + pw / 2.0,
+            py + 19.45,
+            "PHOTO",
+            0.6,
+            [170, 179, 194],
+            TextAlign::Center,
+            false,
+            0.06,
+        );
+
+        // Two-column label/value grid.
+        let col1 = 21.0;
+        let col2 = 50.4;
+        let row_top = [12.0, 16.95, 21.9, 26.85, 31.8, 36.75, 41.7];
+        let label_size = 0.88;
+        let value_size = 1.68;
+        let col1_w = col2 - col1 - 2.6;
+        let col2_w = width - 2.8 - col2;
+        let cell = |doc: &mut Doc, row: usize, x: f64, max_w: f64, label: &str, value: &str| {
+            doc.text_tracked(
+                x,
+                row_top[row],
+                label,
+                label_size,
+                AAMVA_LABEL,
+                TextAlign::Left,
+                false,
+                0.03,
+            );
+            if !value.is_empty() {
+                doc.text_fit(
+                    x,
+                    row_top[row] + 1.42,
+                    value,
+                    value_size,
+                    AAMVA_INK,
+                    TextAlign::Left,
+                    max_w,
+                    true,
+                );
+            }
+        };
+
+        let license = str_or(&record, "licenseNumber", "D12345678");
         let last = str_or(&record, "lastName", "SAMPLE");
         let first = str_or(&record, "firstName", "JORDAN");
         let middle = str_or(&record, "middleName", "");
-        let middle_initial = middle
-            .chars()
-            .next()
-            .map(|c| c.to_string())
-            .unwrap_or_default();
-        let full_name = if middle_initial.is_empty() {
-            format!("{last}, {first}")
+        let given = if middle.is_empty() {
+            first.clone()
         } else {
-            format!("{last}, {first} {middle_initial}.")
+            format!("{first} {middle}")
         };
-        doc.text_fit(
-            col_x,
-            10.6,
-            &full_name,
-            2.6,
-            INK,
-            TextAlign::Left,
-            col_w,
-            true,
-        );
-
         let street = str_or(&record, "street", "");
         let city = str_or(&record, "city", "");
         let postal = str_or(&record, "postal", "");
-        let addr1 = street.to_ascii_uppercase();
-        let addr2 = format!(
-            "{} {} {}",
-            city.to_ascii_uppercase(),
-            postal,
-            state.to_ascii_uppercase()
-        );
-        if !addr1.is_empty() {
-            doc.text_fit(
-                col_x,
-                15.0,
-                &addr1,
-                1.75,
-                INK,
-                TextAlign::Left,
-                col_w,
-                false,
-            );
-        }
-        doc.text_fit(
-            col_x,
-            17.8,
-            &addr2,
-            1.75,
-            INK,
-            TextAlign::Left,
-            col_w,
-            false,
-        );
-
-        let left_col_w = 29.0;
-        let right_x = col_x + left_col_w + 1.5;
-        let right_col_w = width - 4.0 - right_x;
-        let license = str_or(&record, "licenseNumber", "D12345678");
-        let class = str_or(&record, "vehicleClass", "C");
+        let address = if street.is_empty() {
+            String::new()
+        } else {
+            format!("{street}, {city} {postal}")
+        };
+        let dob = format_date_us(&str_or(&record, "birthDate", "19900102"));
+        let issued = format_date_us(&str_or(&record, "issueDate", "20200103"));
+        let expires = format_date_us(&str_or(&record, "expiryDate", "20300104"));
         let sex = str_or(&record, "sexCode", "F");
+        let height_text = str_or(&record, "height", "070 in");
         let eyes = str_or(&record, "eyeColor", "BRO");
         let hair = str_or(&record, "hairColor", "BRO");
-        let height_text = str_or(&record, "height", "070 in");
-        let dob = format_date_display(&str_or(&record, "birthDate", "19900102"));
-        let exp = format_date_display(&str_or(&record, "expiryDate", "20300104"));
-        let issued = format_date_display(&str_or(&record, "issueDate", "20200103"));
+        let class = str_or(&record, "vehicleClass", "C");
+        let restrictions = str_or(&record, "restrictions", "NONE");
+        let endorsements = str_or(&record, "endorsements", "NONE");
 
-        let mut row_y = 22.4;
-        let rows: [(String, String); 3] = [
-            (format!("DOB  {dob}"), format!("EXP  {exp}")),
-            (format!("DL  {license}"), format!("CLASS  {class}")),
-            (
-                format!("SEX  {sex}  EYES  {eyes}"),
-                format!("HT  {height_text}"),
-            ),
-        ];
-        for (left, right) in rows {
-            doc.text_fit(
-                col_x,
-                row_y,
-                &left,
-                1.9,
-                INK,
-                TextAlign::Left,
-                left_col_w,
-                false,
-            );
-            doc.text_fit(
-                right_x,
-                row_y,
-                &right,
-                1.9,
-                INK,
-                TextAlign::Left,
-                right_col_w,
-                false,
-            );
-            row_y += 3.7;
-        }
-        // Hair colour sits under the photo on the left.
-        doc.text_fit(
-            4.0,
-            36.2,
-            &format!("HAIR  {hair}"),
-            1.65,
-            GRAY,
-            TextAlign::Left,
-            19.0,
-            false,
+        cell(&mut doc, 0, col1, col1_w, "LICENSE NO.", &license);
+        cell(&mut doc, 0, col2, col2_w, "CLASS", &class);
+        cell(&mut doc, 1, col1, col1_w, "LAST NAME", &last);
+        cell(&mut doc, 1, col2, col2_w, "RESTRICTIONS", &restrictions);
+        cell(&mut doc, 2, col1, col1_w, "FIRST NAME", &given);
+        cell(&mut doc, 2, col2, col2_w, "ENDORSEMENTS", &endorsements);
+        cell(&mut doc, 3, col1, width - 2.8 - col1, "ADDRESS", &address);
+        cell(&mut doc, 4, col1, col1_w, "DATE OF BIRTH", &dob);
+        cell(&mut doc, 4, col2, col2_w, "SEX", &sex);
+        cell(&mut doc, 5, col1, col1_w, "ISSUED", &issued);
+        cell(&mut doc, 5, col2, col2_w, "EXPIRES", &expires);
+        cell(&mut doc, 6, col1, col1_w, "HEIGHT", &height_text);
+        cell(
+            &mut doc,
+            6,
+            col2,
+            col2_w,
+            "EYES / HAIR",
+            &format!("{eyes} / {hair}"),
         );
 
-        doc.line(4.0, 39.4, width - 4.0, 39.4, 0.2, [150, 148, 140]);
-        doc.text(4.0, 41.0, "SIGNATURE", 1.3, GRAY, TextAlign::Left, false);
-        doc.text_fit(
-            4.0,
-            43.2,
-            &format!("/S/ {first} {last}"),
-            2.1,
-            INK,
-            TextAlign::Left,
-            44.0,
-            false,
-        );
-        doc.text_fit(
-            4.0,
-            47.3,
-            &format!("ISSUED  {issued}"),
-            1.5,
-            GRAY,
-            TextAlign::Left,
-            42.0,
-            false,
-        );
-
-        // Specimen seal.
-        let cx = width - 13.0;
-        let cy = 43.2;
-        doc.stroke_circle(cx, cy, 6.4, 0.35, [176, 48, 48]);
-        doc.stroke_circle(cx, cy, 5.4, 0.15, [176, 48, 48]);
-        doc.text(
-            cx,
-            cy - 2.6,
-            "SPECIMEN",
-            1.25,
-            [176, 48, 48],
-            TextAlign::Center,
-            true,
-        );
-        doc.text(
-            cx,
-            cy + 0.2,
-            "NOT VALID",
-            1.15,
-            [176, 48, 48],
-            TextAlign::Center,
-            false,
-        );
-
-        doc.text_fit(
-            4.0,
-            height - 4.4,
-            "NOT A REAL IDENTITY DOCUMENT - SPECIMEN",
-            1.45,
-            GRAY,
-            TextAlign::Left,
-            52.0,
-            false,
-        );
         meta["name"] = json!(format!("{first} {last}"));
     }
+    doc.round_corners(1.6);
     Ok(doc.finish("aamva_card", meta))
 }
 impl Doc {
@@ -1635,7 +1734,15 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
     let mut doc = Doc::new(width, height, dpi, [255, 255, 255, 255]);
     doc.stroke_rect(1.5, 1.5, width - 3.0, height - 3.0, 0.35, BLACK);
     let header_bottom = if wallet { 11.5 } else { 16.5 };
-    doc.rect(1.5, 1.5, width - 3.0, header_bottom - 1.5, HEADER);
+    doc.header_gradient(
+        1.5,
+        1.5,
+        width - 3.0,
+        header_bottom - 1.5,
+        1.0,
+        HEADER_L,
+        HEADER_R,
+    );
 
     let title = if wallet {
         "MOBILE BOARDING PASS"
@@ -1922,7 +2029,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
         doc.text_fit(
             m,
             127.0,
-            "BAGGAGE: 1 x 23 KG  /  ZONE 3",
+            "BAGGAGE: 1 x 23 KG / ZONE 3",
             2.0,
             INK,
             TextAlign::Left,
@@ -1963,7 +2070,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
         doc.text_fit(
             m,
             158.2,
-            &format!("{from}  >  {to}"),
+            &format!("{from} > {to}"),
             4.4,
             INK,
             TextAlign::Left,
@@ -1974,7 +2081,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
         doc.text_fit(
             m,
             171.4,
-            &format!("{carrier} {flight}  /  {date}  /  SEAT {seat}"),
+            &format!("{carrier} {flight} / {date} / SEAT {seat}"),
             2.0,
             INK,
             TextAlign::Left,
@@ -1984,7 +2091,7 @@ fn render_boarding_pass(fields: &Value, dpi: f64, wallet: bool) -> Result<Templa
         doc.text_fit(
             m,
             176.8,
-            &format!("SEQUENCE {seq}  /  PNR {pnr}"),
+            &format!("SEQUENCE {seq} / PNR {pnr}"),
             2.0,
             INK,
             TextAlign::Left,
@@ -2087,7 +2194,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
         doc.stroke_rect(1.0, 1.0, width - 2.0, height - 2.0, 0.25, [170, 170, 166]);
         doc.watermark("SPECIMEN", [233, 235, 238]);
         // Header.
-        doc.rect(1.0, 1.0, width - 2.0, 8.4, HEADER);
+        doc.header_gradient(1.0, 1.0, width - 2.0, 8.4, 1.2, HEADER_L, HEADER_R);
         let spec_w = doc.text_width("SPECIMEN", 1.9);
         let title_size = doc.fit_size(title, 2.8, width - 8.0 - spec_w - 3.0);
         doc.text(
@@ -2134,45 +2241,96 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
             false,
         );
         doc.text_fit(x, 19.0, given, 2.3, INK, TextAlign::Left, max_w, true);
-        doc.text_fit(
-            x,
+        // Inline field rows: small gray labels with the value right after the label
+        // (or in a fixed second column), so gaps stay tight and even.
+        let label_size = 1.24;
+        let value_size = 1.95;
+        let col_b = 25.0;
+        let vx_b = 38.1;
+        let inline = |doc: &mut Doc,
+                      y: f64,
+                      label: &str,
+                      value: &str,
+                      lx: f64,
+                      vx: f64,
+                      gap: f64,
+                      max: f64| {
+            let cap_px = (label_size * doc.ppm).max(0.5);
+            let label_w = Canvas::text_width_tracked(label, cap_px, false, 0.02 * cap_px) / doc.ppm;
+            doc.text_tracked(
+                lx,
+                y + (value_size - label_size) * 0.5,
+                label,
+                label_size,
+                GRAY,
+                TextAlign::Left,
+                false,
+                0.02,
+            );
+            let start = if vx > 0.0 { vx } else { lx + label_w + gap };
+            doc.text_fit(
+                start,
+                y,
+                value,
+                value_size,
+                INK,
+                TextAlign::Left,
+                max,
+                false,
+            );
+        };
+        let right = px - 3.0;
+        inline(
+            &mut doc,
             23.2,
-            &format!("DOC NO  {doc_number}"),
-            1.95,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
-        );
-        doc.text_fit(
+            "DOC NO",
+            &doc_number,
             x,
+            0.0,
+            1.7,
+            right - x,
+        );
+        inline(
+            &mut doc,
             26.6,
-            &format!("STATE  {issuing}  NATIONALITY  {nationality}"),
-            1.95,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
-        );
-        doc.text_fit(
+            "STATE",
+            issuing,
             x,
-            30.0,
-            &format!("BIRTH  {birth}  SEX  {sex}"),
-            1.95,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
+            0.0,
+            1.7,
+            col_b - x - 2.0,
         );
-        doc.text_fit(
-            x,
+        inline(
+            &mut doc,
+            26.6,
+            "NATIONALITY",
+            nationality,
+            col_b,
+            vx_b,
+            1.5,
+            right - vx_b,
+        );
+        inline(&mut doc, 30.0, "BIRTH", birth, x, 0.0, 1.7, col_b - x - 2.0);
+        inline(&mut doc, 30.0, "SEX", sex, col_b, vx_b, 1.5, right - vx_b);
+        inline(
+            &mut doc,
             33.4,
-            &format!("EXPIRY  {expiry}  TYPE  {doc_type}"),
-            1.95,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
+            "EXPIRY",
+            expiry,
+            x,
+            0.0,
+            1.7,
+            col_b - x - 2.0,
+        );
+        inline(
+            &mut doc,
+            33.4,
+            "TYPE",
+            doc_type,
+            col_b,
+            vx_b,
+            1.5,
+            right - vx_b,
         );
     } else {
         // Document page: subtle background watermark and guilloche waves.
@@ -2190,7 +2348,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
                 x += 2.5;
             }
         }
-        doc.rect(0.0, 0.0, width, 10.0, HEADER);
+        doc.header_gradient(0.0, 0.0, width, 10.0, 0.0, HEADER_L, HEADER_R);
         let spec_w = doc.text_width("SPECIMEN", 2.2);
         let title_size = doc.fit_size(title, 3.3, width - 8.0 - spec_w - 4.0);
         doc.text(
@@ -2236,45 +2394,96 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
             false,
         );
         doc.text_fit(x, 24.6, given, 2.5, INK, TextAlign::Left, max_w, true);
-        doc.text_fit(
-            x,
+        // Inline field rows: small gray labels with the value right after the label
+        // (or in a fixed second column), so gaps stay tight and even.
+        let label_size = 1.36;
+        let value_size = 2.15;
+        let col_b = 56.5;
+        let vx_b = 71.0;
+        let inline = |doc: &mut Doc,
+                      y: f64,
+                      label: &str,
+                      value: &str,
+                      lx: f64,
+                      vx: f64,
+                      gap: f64,
+                      max: f64| {
+            let cap_px = (label_size * doc.ppm).max(0.5);
+            let label_w = Canvas::text_width_tracked(label, cap_px, false, 0.02 * cap_px) / doc.ppm;
+            doc.text_tracked(
+                lx,
+                y + (value_size - label_size) * 0.5,
+                label,
+                label_size,
+                GRAY,
+                TextAlign::Left,
+                false,
+                0.02,
+            );
+            let start = if vx > 0.0 { vx } else { lx + label_w + gap };
+            doc.text_fit(
+                start,
+                y,
+                value,
+                value_size,
+                INK,
+                TextAlign::Left,
+                max,
+                false,
+            );
+        };
+        let right = width - 4.0;
+        inline(
+            &mut doc,
             31.6,
-            &format!("DOC NO   {doc_number}"),
-            2.15,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
-        );
-        doc.text_fit(
+            "DOC NO",
+            &doc_number,
             x,
+            0.0,
+            1.9,
+            right - x,
+        );
+        inline(
+            &mut doc,
             35.8,
-            &format!("STATE    {issuing}    NATIONALITY   {nationality}"),
-            2.15,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
-        );
-        doc.text_fit(
+            "STATE",
+            issuing,
             x,
-            40.0,
-            &format!("BIRTH    {birth}    SEX   {sex}"),
-            2.15,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
+            0.0,
+            1.9,
+            col_b - x - 2.0,
         );
-        doc.text_fit(
-            x,
+        inline(
+            &mut doc,
+            35.8,
+            "NATIONALITY",
+            nationality,
+            col_b,
+            vx_b,
+            1.8,
+            right - vx_b,
+        );
+        inline(&mut doc, 40.0, "BIRTH", birth, x, 0.0, 1.9, col_b - x - 2.0);
+        inline(&mut doc, 40.0, "SEX", sex, col_b, vx_b, 1.8, right - vx_b);
+        inline(
+            &mut doc,
             44.2,
-            &format!("EXPIRY   {expiry}    TYPE   {doc_type}"),
-            2.15,
-            INK,
-            TextAlign::Left,
-            max_w,
-            false,
+            "EXPIRY",
+            expiry,
+            x,
+            0.0,
+            1.9,
+            col_b - x - 2.0,
+        );
+        inline(
+            &mut doc,
+            44.2,
+            "TYPE",
+            doc_type,
+            col_b,
+            vx_b,
+            1.8,
+            right - vx_b,
         );
 
         // Authority and signature block above the MRZ band.

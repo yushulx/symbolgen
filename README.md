@@ -44,7 +44,7 @@ Documentation: [docs/README.md](docs/README.md) ·
 | Crate | Purpose |
 | --- | --- |
 | `symbolgen-core` | Symbology encoders and the structure-annotated `Symbol` IR |
-| `symbolgen-render` | RGBA/PNG/SVG renderers, 12 document templates, 14 non-barcode marks, Art QR, MRZ layout, logo budget, built-in bitmap font |
+| `symbolgen-render` | RGBA/PNG/SVG renderers, 12 document templates, 14 non-barcode marks, Art QR, MRZ layout, logo budget, embedded vector text face (Lato, OFL) and bitmap HRI glyphs |
 | `symbolgen-payload` | Structured payload profiles: GS1, AAMVA, BCBP, EMV, VIN, MRZ, Tax Stamp, vCard, NDEF, HIBCC, ISBT 128, UIC 918.3 |
 | `symbolgen-synth` | Deterministic scene synthesis, degradations and benchmark datasets (`barcode-benchmark/1.0`, `mrz-benchmark/1.0`, tax-stamp scenes) |
 | `symbolgen` | Facade tying core, render and payload together; `synth` feature re-exports `symbolgen-synth` |

@@ -48,6 +48,7 @@ PACKAGE_FILES = (
     "NOTICE",
     "LICENSES/BWIPP-MIT.txt",
     "LICENSES/OCR-B-OFL.txt",
+    "LICENSES/Lato-OFL.txt",
     "symbolgen.js",
     "symbolgen.mjs",
     "symbolgen.node.mjs",
