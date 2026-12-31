@@ -69,7 +69,7 @@
     await test('ESM SymbolGen.init() loads wasm by default URL', async () => {
       assert(!esmImportError, esmImportError && esmImportError.message);
       sg = await SymbolGenEsm.init();
-      assert(sg.version === '0.4.0', `version ${sg.version}`);
+      assert(sg.version === '0.4.1', `version ${sg.version}`);
       assert(sg.listSymbologies().length === 61, 'expected 61 symbologies');
       return `version ${sg.version}, 61 symbologies`;
     });
@@ -109,7 +109,7 @@
     // ---- Classic global script -----------------------------------------------------------
     await test('classic symbolgen-global.js API', async () => {
       assert(window.SymbolGen && typeof window.SymbolGen.toPng === 'function', 'window.SymbolGen missing');
-      assert(window.SymbolGen.version === '0.4.0', `version ${window.SymbolGen.version}`);
+      assert(window.SymbolGen.version === '0.4.1', `version ${window.SymbolGen.version}`);
       assert(isPng(window.SymbolGen.toPng(qrRequest)), 'global toPng failed');
       assert(window.SymbolGen.toSvg(qrRequest).startsWith('<svg'), 'global toSvg failed');
       const canvas = document.getElementById('smoke-canvas');
@@ -132,7 +132,7 @@
 
     await test('ESM synth module import + version/backgrounds', async () => {
       assert(!synthImportError, synthImportError && synthImportError.message);
-      assert(await synthEsm.version() === '0.4.0', 'synth version mismatch');
+      assert(await synthEsm.version() === '0.4.1', 'synth version mismatch');
       const names = await synthEsm.barcodeBackgroundNames();
       assert(names.length === 36 && names.includes('concrete'), 'background names mismatch');
       return `version ${await synthEsm.version()}, ${names.length} backgrounds`;
@@ -193,7 +193,7 @@
     await test('classic symbolgen-synth-global.js API', async () => {
       const synthGlobal = window.SymbolGenSynth;
       assert(synthGlobal && typeof synthGlobal.openBarcodeSession === 'function', 'window.SymbolGenSynth missing');
-      assert(await synthGlobal.version() === '0.4.0', 'synth global version');
+      assert(await synthGlobal.version() === '0.4.1', 'synth global version');
       const session = await synthGlobal.openBarcodeSession({ ...barcodeSpec, samples: 1 }, { workers: 0 });
       assert(session.count() === 1, 'global session count');
       assert(isPng(session.samplePng(0)), 'global session PNG');
