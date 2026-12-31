@@ -2280,16 +2280,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
             );
         };
         let right = px - 3.0;
-        inline(
-            &mut doc,
-            23.2,
-            "DOC NO",
-            &doc_number,
-            x,
-            0.0,
-            1.7,
-            right - x,
-        );
+        inline(&mut doc, 23.2, "DOC NO", doc_number, x, 0.0, 1.7, right - x);
         inline(
             &mut doc,
             26.6,
@@ -2433,16 +2424,7 @@ fn render_mrz_page(template: &str, fields: &Value, dpi: f64) -> Result<TemplateO
             );
         };
         let right = width - 4.0;
-        inline(
-            &mut doc,
-            31.6,
-            "DOC NO",
-            &doc_number,
-            x,
-            0.0,
-            1.9,
-            right - x,
-        );
+        inline(&mut doc, 31.6, "DOC NO", doc_number, x, 0.0, 1.9, right - x);
         inline(
             &mut doc,
             35.8,
